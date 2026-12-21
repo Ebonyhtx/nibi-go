@@ -1,6 +1,6 @@
-# relay-client 接口草案 v0（已评审通过，实现中）
+# relay-client 接口草案 v0（已实现，保留为接口说明）
 
-> 状态：**A1-1 已实现 transport + pairing**（packages/relay-client，Node 契约测试全绿）；crypto/handshake 按内部计划排 A3，gate.ts 后置 A2 前。App 配对 UI（A1 后半）待做。
+> 状态：**Phase A 已交付**：transport / pairing / crypto / handshake / bridge / v4Attachment 均在 `packages/relay-client/src/` 落地，Node 契约测试覆盖；本文件保留为接口与协议说明。
 > 依据：D8（持久配对）/ D9（E2E 藏握手）/ D10（四态选路）/ D17（shared 抽取与协议层；内核分发部分已由 D24 取代）；Relay V2 契约（nibi-client `docs/web-remote-control/relay-v2-pairing.md`）。
 > 实现要点对上游的落地差异见 `packages/relay-client/src/transport.ts` 文件头注释（terminal 无重注册/AUTH_FAILED=device-not-owned/移动退避参数）。
 

@@ -103,7 +103,7 @@ This repository contains all buildable public source code for NIBI-GO. Release s
 ### Requirements
 
 - Node.js **24.22.2**, pnpm **10.33.2**, Git (pinned in [mise.toml](mise.toml))
-- Android SDK, NDK, and JDK 17 for native Android builds (Windows CMake short-path notes in [AGENTS.md](AGENTS.md))
+- Android SDK 36 (targetSdk 36), NDK r27b, and JDK 17 for native Android builds (Windows CMake short-path notes in [AGENTS.md](AGENTS.md))
 
 ### Gates & Tests
 
@@ -132,6 +132,7 @@ See [app/.env.example](app/.env.example):
 | `EXPO_PUBLIC_NIBI_GO_OIDC_CLIENT_ID` | OIDC native app client id for NIBI account login (`nibigo://login`) |
 | `EXPO_PUBLIC_NIBI_ENDPOINT_ORIGIN` | Endpoint origin override for self-hosted testing |
 | `EXPO_PUBLIC_NIBI_RELAY_WS_URL` | Relay V2 WebSocket URL override |
+| `EXPO_PUBLIC_NIBI_AUTH_ORIGIN` | Account/login origin override for self-hosted testing |
 | `EXPO_PUBLIC_NIBI_RELEASE_REPO` | GitHub release repository (`owner/repo`) for in-app update checks |
 | `NIBIGO_CXX_STAGING` / `NIBIGO_CMAKE_VERSION` | Windows CMake build directory / version overrides |
 

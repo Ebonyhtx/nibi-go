@@ -7,8 +7,6 @@ any private service or credential.
 ## Before you start
 
 - Read [AGENTS.md](AGENTS.md) for repository rules and validation discipline.
-- Read [docs/decisions/ADR-INDEX.md](docs/decisions/ADR-INDEX.md) for the
-  architecture decisions this codebase follows.
 - Read [docs/decisions/ADR-INDEX.md](docs/decisions/ADR-INDEX.md) and the design specs under [docs/design/](docs/design/).
 - For security issues, follow [SECURITY.md](SECURITY.md) instead of opening a
   public issue.
@@ -20,21 +18,26 @@ Requirements: Node.js 24.22.2, pnpm 10.33.2, and Git. Versions are pinned in
 
 ```bash
 pnpm install          # workspace dependencies
-pnpm -r test          # all tests (relay-client / chat-core must run on Node)
+pnpm test             # all tests (relay-client / chat-core must run on Node)
+pnpm -r typecheck     # workspace TypeScript
 node scripts/check-boundaries.mjs
 node scripts/check-public-repo.mjs
 ```
 
-Android development (dev-client build) additionally needs the Android SDK
-(platform 35, build-tools 35.0.0, emulator) and JDK 17. See `app/README` notes in
-[AGENTS.md](AGENTS.md); the CMake/短路径 requirement is handled by
-`app/plugins/withCmakeVersion.js`.
+Android development (local dev-client build) additionally needs Android SDK 36,
+NDK r27b, and JDK 17. See [app/AGENTS.md](app/AGENTS.md) and the Windows
+MAX_PATH notes in [AGENTS.md](AGENTS.md); the CMake/短路径 requirement is handled by
+`app/plugins/withCmakeVersion.js`. The app contains custom native modules, so
+Expo Go is not supported.
 
 ```bash
-cd app
-pnpm exec expo start                 # Metro (Expo Go)
-pnpm exec expo run:android           # dev-client build + install
+pnpm --filter @nibi-go/app start               # Metro
+pnpm --filter @nibi-go/app exec expo run:android  # local prebuild + Gradle build + install
 ```
+
+Kernel/runtime build prerequisites: `node scripts/android-kernel/build.mjs`,
+`node scripts/android-runtime/build.mjs`, and `node scripts/android-runtimes/build.mjs`
+(see [AGENTS.md](AGENTS.md) and `app/modules/kernel-host/README.md`).
 
 ## Pull requests
 
@@ -61,8 +64,9 @@ These rules are enforced by CI (`scripts/check-public-repo.mjs`) and review:
    product endpoints are fine; private deployment details are not.
 3. **No private paths.** Do not commit absolute paths such as `D:\...`,
    `/Users/<name>/...`, or machine-specific cache locations.
-4. **No kernel source.** The Rust kernel is an external npm dependency
-   (`@nibi-studio/cli-*`); do not vendor it into this repository.
+4. **Android kernel is maintained in this repository.** The Rust kernel fork lives
+   under `kernel/` (D24); do not pull in the upstream `nibi-client` source tree or
+   an external Android kernel npm package (`@nibi-studio/cli-android-*`).
 5. **No self-hosted runners in public workflows.** Public CI runs on
    GitHub-hosted runners only.
 6. **Use `pull_request`, never `pull_request_target`.** Fork pull requests must

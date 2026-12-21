@@ -61,5 +61,5 @@ taskId、视觉坐标 `tap_xy` 与媒体投影录屏。它们不在 Phase 5 的�
 - 代码完成（2026-11-19）：接口、原生模块、设置页与内核会话接线。
 - 模拟器（Android 15 x86_64）已验证开关 1、MCP `initialize`/`screen`/`tap` 硬拒绝/
   `screenshot`。
-- 待 PHK110 真机：内核经 loopback MCP 的完整回合、真实应用操作、`FLAG_SECURE`、
-  Shizuku 授权与 `android_shell`。
+- PHK110 真机已验证：内核经 loopback MCP 的完整回合、真实应用操作、`FLAG_SECURE`、
+  Shizuku 授权与 `android_shell`（2026-11-20）。

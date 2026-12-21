@@ -103,7 +103,7 @@
 ### 环境要求
 
 - Node.js **24.22.2**、pnpm **10.33.2**、Git（版本固定于 [mise.toml](mise.toml)）
-- Android 开发另需 Android SDK、NDK 与 JDK 17；Windows 上的 CMake 短路径限制由 `app/plugins/withCmakeVersion.js` 与 [AGENTS.md](AGENTS.md) 说明处理
+- Android 开发另需 Android SDK 36（targetSdk 36）、NDK r27b 与 JDK 17；Windows 上的 CMake 短路径限制由 `app/plugins/withCmakeVersion.js` 与 [AGENTS.md](AGENTS.md) 说明处理
 
 ### 门禁与测试
 
@@ -132,6 +132,7 @@ pnpm exec expo run:android    # 构建并安装到连接设备 / 模拟器
 | `EXPO_PUBLIC_NIBI_GO_OIDC_CLIENT_ID` | NIBI 账号中心 OIDC native app client id（回调 `nibigo://login`） |
 | `EXPO_PUBLIC_NIBI_ENDPOINT_ORIGIN` | 业务 / 中继端点 origin 覆盖（自建联调用） |
 | `EXPO_PUBLIC_NIBI_RELAY_WS_URL` | Relay V2 WebSocket 入口覆盖 |
+| `EXPO_PUBLIC_NIBI_AUTH_ORIGIN` | 账号/登录 origin 覆盖（自建联调用） |
 | `EXPO_PUBLIC_NIBI_RELEASE_REPO` | 应用内更新检查仓（`owner/repo`） |
 | `NIBIGO_CXX_STAGING` / `NIBIGO_CMAKE_VERSION` | Windows 原生构建缓存目录 / CMake 版本覆盖 |
 

@@ -16,7 +16,7 @@
 | D9 | E2E 加密 | 做，密钥藏登录握手（账号身份协商，auth_init.meta 透传）。NIBI-GO↔桌面自动密文；**App 内 WORK 经原生隧道（D4 修订后的承载形态）视同原生连接，走同一 E2E 密文（2026-11-13 豁免）**；浏览器打开的 PWA 永远明文；连旧桌面放行+提示未加密；服务端零改动 | ✅（2026-11-13 修订） |
 | D10 | 连接拓扑 | 四态自动选路：①本地直连 ②打洞直连（iroh，relay 指路）③中转 E2E ④PWA 明文兜底。桌面零新增监听端口（全出站）。控制信令走 Relay V2 WS，数据面自适应 | ✅ |
 | D11 | 跨平台前瞻 | iOS/鸿蒙不做但留口：B 工具面多平台适配器接口（iOS 残血=系统限制）、C 平台无关 C ABI、crypto Cipher 接口化。Rust 三平台一级目标 | ✅ |
-| D12 | 实施顺序 | **A → C（B 取消，见 D6）**。A 先行（零内核耦合）；C 待启动（信号：主线 kernel 对齐批次收尾 + cli-android-arm64 发布）；B0 工具面并入 C 前置 | ✅（2026-11-12 修订） |
+| D12 | 实施顺序 | **A → C（B 取消，见 D6）**。A 先行（零内核耦合）；C 后置（已由 D24/D25 分阶段落地）；B0 工具面并入 C 前置 | ✅（2026-11-12 修订；已实施） |
 | D13 | GO 插件生态 | 与桌面彻底隔离，五子项：13.1 独立市场仓 nibi-go-market（npm+PR 双通道、GO manifest、ci-entry 防注入）；13.2 语言层 = Node 24 Plugin Runtime 子进程（stdio MCP）+ 声明式 HTTP；13.3 运行时点名清单 ~75-100MB（bash/busybox/git/Node/py，无 Ubuntu/pnpm/proot）**+ 升级语义 = 管理面/用户面分离**（v1.0.15 先例：升级只替换管理面，用户目录/技能/依赖保留）；13.4 沙箱三层（SELinux 基线/Policy 强翻译/特权 ns 随 B）；13.5 一层拓扑无 Node Host。用户自开发与市场同能力（agent 写→validate→install） | ✅ |
 | D14 | 桌宠（预案） | 状态指示器非养成；消费 AgentPulse 投影（A 阶段定义协议）；挂 GO 形态 | 📋 |
 | D15 | 伴侣（预案） | 轻量=内核 headless 会话；完整=伴侣 preset 插件；状态存会话库；人设单源 @nibi/shared | 📋 |
@@ -25,7 +25,7 @@
 | D18 | 手机工具面多任务化 | 参考 dsh-Go v1.0.14（121 phone commits）：PhoneToolsAdapter 接口带 taskId 维度（多任务并行各自批准/暂停/停止）；新增 observe（实时后台屏 ≤5fps 只读）、按截图坐标操作（30s 有效+首应用许可）、learn-skill（成功轨迹脱敏→技能）；ML Kit OCR 列可选能力（需披露 SDK 统计收集） | ✅ 设计修订 |
 | D15a | 伴侣素材授权 | 先例：dsh-Go v1.0.14 经模型作者授权随 App 分发；第三方模型"AI 辅助适配"只传参数名单不发模型文件（隐私设计，照抄进 D15） | 📋 |
 | D19 | Android 内核的运行形态与分发载体 | **运行形态 = 进程内 `libnibi.so`（cdylib）**：不 exec 自带的二进制，绕开 targetSdk 36 的 W^X/exec 限制；代价是内核 panic 会带走 App，必须 `panic=abort` + 全局兜底，并新做 JNI host 接口与进程内 transport。**分发载体仍是 npm 平台包**：`@nibi-studio/cli-android-arm64` 的内容从 `bin/nibi-rs` 扩展为 `lib/libnibi.so` + `build.json`（version/target/sha256/ABI 口径不变），GO 构建时拷进 jniLibs；桌面远端执行器继续用同一包里的 `bin/nibi-rs`。子进程形态只作为开发机验证，不进产品路径 | ✅ |
-| D20 | 内核的承载进程与重启语义 | **`android:process=":kernel"` 的普通进程 Service**（**不用 `isolatedProcess`**：隔离进程没有网络权限，内核出不了网）。`.so` 与 JNI 薄层都在 `:kernel` 里加载；**控制面走 Binder（AIDL）**，**帧流不走 Binder**（1 MB 事务上限，内核输出是长 JSON 行），用 `socketpair`/`LocalSocket`，fd 经 Binder 的 `ParcelFileDescriptor` 传递。必须定义：Service 的 `START_STICKY`/绑定关系、Binder 死亡回调、重启退避上限、UI 的「内核重启中」状态；恢复口径 = 内核逐条落库 + 宿主重连后请求状态（watchdog 不负责重放）。**实施前提**：协议握手先在单进程跑通，避免同时 debug IPC 与协议。D19 的「不 exec、dlopen 包内 `.so`」不变。这是**新增一个 IPC 契约**，不是顺手改 | ✅ 2026-11-15；**第一片 D20.1 已真机跑通（2026-11-15）**：`:kernel` 普通进程 + Binder 控制面 + `createSocketPair` 帧流 + binder death 退避重连（JS 自动 resume 会话）；**D20.2 也已真机跑通**（`startForegroundService` + `START_STICKY` + `dataSync` 前台服务；只杀 UI 进程时 `:kernel` pid 不变、重开接回同一 pid），默认已切 service；`dataSync` 的 6h/24h 上限与 `specialUse` 归 ⑤ |
+| D20 | 内核的承载进程与重启语义 | **`android:process=":kernel"` 的普通进程 Service**（**不用 `isolatedProcess`**：隔离进程没有网络权限，内核出不了网）。`.so` 与 JNI 薄层都在 `:kernel` 里加载；**控制面走 Binder（AIDL）**，**帧流不走 Binder**（1 MB 事务上限，内核输出是长 JSON 行），用 `socketpair`/`LocalSocket`，fd 经 Binder 的 `ParcelFileDescriptor` 传递。必须定义：Service 的 `START_STICKY`/绑定关系、Binder 死亡回调、重启退避上限、UI 的「内核重启中」状态；恢复口径 = 内核逐条落库 + 宿主重连后请求状态（watchdog 不负责重放）。**实施前提**：协议握手先在单进程跑通，避免同时 debug IPC 与协议。D19 的「不 exec、dlopen 包内 `.so`」不变。这是**新增一个 IPC 契约**，不是顺手改 | ✅ 2026-11-15；**第一片 D20.1 已真机跑通（2026-11-15）**：`:kernel` 普通进程 + Binder 控制面 + `createSocketPair` 帧流 + binder death 退避重连（JS 自动 resume 会话）；**D20.2 也已真机跑通**（`startForegroundService` + `START_STICKY` + `dataSync` 前台服务；只杀 UI 进程时 `:kernel` pid 不变、重开接回同一 pid），默认已切 service；FGS 已改 `specialUse`（`types=0x40000000`，2026-11-20 真机验证），不再受 `dataSync` 6h/24h 上限限制 |
 | D21 | C0→C1 期间消费上游预发布 | D17「单向消费 + 票据制」的唯一例外：上游在 `feat/android-kernel` 分支开发 Android 平台面，发 **`4.2.0-android.N` + `android-next` dist-tag**，**永不发 `latest`**；GO 的 pin 记录预发布版本与分支 commit；切片合并（每片过五道门：非 Android 三平台产物逐文件一致 / `cargo test --workspace` / Android leg + 符号校验 / 真机验收 / ABI 文档同步）；需确认内核的自动更新路径不会把预发布当最新；上游正式发版后 GO 切回稳定 pin。D17 的「不 fork、不开长期分支」原则不变 | ✅ **历史**；D24 后对 Android 失效（GO 不再消费上游 Android 预发布） |
 | D22 | 16 KB page size 打包契约 | 进 APK 的每个 native 库，ELF `LOAD` 段必须 **2^14 = 16 KB 对齐**（Play 对 targetSdk 35+ 的包有此要求，具体生效日期以官方页为准）。落实：上游 `kernel/.cargo/config.toml` 给 `aarch64-linux-android` 加 `-Wl,-z,max-page-size=16384` / `common-page-size=16384` 并在 release workflow 断言；GO 的 JNI 薄层在 CMake 里加同样的 `target_link_options`；GO `scripts/android-kernel/fetch.mjs` 用 `elfLoadAlignment()` 断言 ≥ 16384（**4.1.0 实测 4 KB，不满足，故不用于发布**）。APK 侧另查 `zipalign -c -P 16`（未压缩 `.so` 的 16 KB 对齐） | ✅ 2026-11-15 |
 | D23 | ABI 版本与内核升级 | **新增可选导出符号不升 `abi_version`**（老宿主照常工作），只有语义破坏才升；宿主启动时校验自己支持的最低版本，能力差异用查询位表达。内核随 App 发版，**不做热更**（政策与 D17 都不允许）；回滚 = App 降级；完整性靠 `build.json.artifacts` 的 sha256（D19）。C0→C1 期间预发布版本按 D21 消费 | ✅；D24 后 ABI/升级由 GO 自有定义，不再与上游共享节奏 |
@@ -63,37 +63,33 @@
 - 2026-11-15：**C0 真机冒烟（OnePlus PHK110 / Android 16 / arm64）**——`libnibi.so` + JNI 薄层加载成功，`abiVersion()`=v1，`start()`=true，第一帧 `startup/storageState` 按 LF 切帧送达；随后内核在 egress 构造退出（`rustls-platform-verifier could not load extra certs`），立票据 **T8**。同日上游分支 `feat/android-kernel` 的 S1（Android 平台根不可用时退内置根）真机验证 `storageState` 走到 `ready`、内核保持运行。**D19 的进程内 dlopen 选择被真机证实成立**；据此新增 **D20（承载进程与重启语义）/ D21（预发布消费）/ D22（16 KB 页对齐）/ D23（ABI 与升级）**。实测 4.1.0 的 `libnibi.so` LOAD 段 4 KB，不满足 D22，故不当发布产物用。
 - 2026-11-15：**D24/D25 定案**——Android 内核 fork 进 GO 公开仓自维护（上游不再发 Android npm 包）；Android 原生运行时（jniLibs 三件套 + Node/Python、targetSdk 36 兼容层、声明式 UI slots、双开关手机操控、workspace），不做 rootfs/PRoot。正文 `docs/design/android-native-runtime.md`。
 
-## 待定决策与推进顺序（2026-11-15 定）
+## 推进顺序与待定项（2026-11-15 定；历史快照）
 
-> 原则：**只把“这周要动手”的写进 ADR**（本轮 D20–D23），其余留到触发点再定案，避免写过期的预判。
+> 本节是 2026-11-15 的排期记录；D25 Phase 0–6 已实施完成，实施校正与真机结果见 `../design/android-native-runtime.md` §13 与各模块 README。仅剩发布前/后续切片事项。
 
-### 推进顺序
-
-> D24/D25 定案后，Android 内核与运行时不再等上游；下列顺序按 D25 的 Phase 走。
+### 推进顺序（历史）
 
 1. **第一批 · 已完成**：C0 协议/会话/审批/改动卡/折叠、D20 `:kernel`、D22 16 KB、D20–D23 ADR。
-2. **第二批 · 现在**：D24 fork（基线 nibi-client `1369b043`）+ D25 Phase 1 Android SH 方言/hooks；
-   ④ 的可执行内容口径随 fork 一起定（D25 已选随包三件套 + Node/Python）。
-3. **第三批 · C2 之前**：D25 Phase 2 三件套/`nibi-run`、Phase 3 Node/Python、④ 的插件运行时。
-4. **第四批 · 发布前**：Phase 4 UI slots、Phase 5 手机操控、Phase 6 workspace/策略；
-   ⑧ 体积/ABI 预算、国内 App 备案、Play FGS 声明。
+2. **第二批 · 已完成**：D24 fork（基线 nibi-client `1369b043`）+ D25 Phase 1 Android SH 方言/hooks。
+3. **第三批 · 已完成**：D25 Phase 2 三件套/`nibi-run`、Phase 3 Node/Python、④ 的插件运行时。
+4. **第四批 · 已完成实现**：Phase 4 UI slots、Phase 5 手机操控、Phase 6 workspace/策略；发布前仍待 ⑧ 体积/ABI 预算、国内 App 备案与 Play FGS 声明。
 
-### 待定项
+### 待定/发布前事项
 
 | 项 | 方向（已达成共识的部分） | 触发点 / 待定 |
 |---|---|---|
-| ④ 可执行内容边界 | **运行期永不下载可执行代码**；jniLibs 里塞 Node 再 exec 是灰色地带，只作最后手段，优先进程内 JS/WASM。**2026-11-15 真机新增输入**：内核 Bash 工具只认 bash/zsh，Android 只有 `/system/bin/sh`（票据 T9）；GO 已用 `bin/bash -> /system/bin/sh` 临时桥真机跑通管线（不随包带可执行文件），但 bash 语义与 hook 仍需正式方案；**targetSdk 36 可行性已实测**：`useLegacyPackaging=true` 后 jniLibs 可执行 ELF 从 App 进程 exec 成功（无需 targetSdk 28/PRoot），三件套剩体积/许可/Play 审查三项成本；「随包带 bash」正是本条要评估的方案。**D25 已选随包三件套 + Node/Python（jniLibs）**，④ 只剩 Play 政策/许可口径要收 | 与 D25 Phase 2/3 同步定案；插件运行时最晚 C2 前 |
-| ⑤ FGS 策略 | `dataSync` 在 targetSdk 35+ 有 6h/24h 上限；长任务走 `specialUse` + Play 声明，或分段续跑。**已落（2026-11-15）**：`POST_NOTIFICATIONS` 运行时请求、`KernelService.onTimeout` 超时主动停内核 + stopSelf | 剩 `specialUse` vs 分段（运营者）+ Play 声明；上架前补 |
+| ④ 可执行内容边界 | **运行期永不下载可执行代码**；D25 已选随包三件套 + Node/Python（jniLibs），App 数据 native ELF 不可 exec，只可 dlopen/经 `nibi-run` 兼容层执行 | ④ 仅剩 Play 政策/许可口径确认（发布前） |
+| ⑤ FGS 策略 | `dataSync` 在 targetSdk 35+ 有 6h/24h 上限；**已定 `specialUse` 并真机实测（types=0x40000000）**；`POST_NOTIFICATIONS` 运行时请求、`KernelService.onTimeout` 防御兜底已落 | 上架前补 Play 声明；不再需要分段方案 |
 | ⑧ 体积/ABI 预算 | 只发 arm64 + App Bundle；**不给模拟器单发 x86_64**（内核只有 arm64，模拟器包只是开发产物） | 发布前；与 D13.3 工具链 75–100MB 叠加时定上限 |
 | 国内 App 备案 | 硬门槛（市场不收无备案 App）；侧载 vs 商店二选一 | 发布前，运营者决策 |
 | T8 S2 | **attach(JNIEnv*, Context) 后恢复平台根**（企业/用户 CA 在真实环境会碰到）；S1 的内置根只是过渡 | **已实现并真机跑通启动链**（2026-11-15）：attach + 自建 `MergeVerifier` + rustls AAR；企业 CA 信任用例待手工安装验证 |
-| D24/D25 实施 | Phase 0 已完成；Phase 1 的 AndroidSh/hooks 已完成并真机验证（Bash 工具与 hook 都经 `/system/bin/sh`），宿主不再建临时 bash 桥；Desktop 4672 测试通过 | Phase 1 剩余：Node/Python/手机模式的环境事实（等 Phase 3/5）→ Phase 2 三件套/`nibi-run` → Phase 3 Node/Python；`.bin`/hooks/dlopen 三个 spike 先做 |
+| D24/D25 后续 | Phase 0–6 已落地（含 Node/Python 自建运行时、UI slots、手机双开关、workspace/策略；PHK110 真机通过） | 后续切片：iroh NDK 共享底座、panic 看门狗、产物体积治理 |
 
 ### 记录位置（压缩会话后按这些找回）
 
 - 决策：本文件 D19–D25 + 本节；票据 T8/T9 与 HANDOFF 在内部工程仓（私有）。
 - Android 原生运行时/fork 方案正文：`../design/android-native-runtime.md`（D24/D25，含 §13 实施校正）。
-- 实施状态与真机结果：内部计划（私有工程仓）「C0 进展」。
+- 实施状态与真机结果：`../design/android-native-runtime.md` §13、`app/modules/kernel-host/README.md` 与各 `packages/*/README.md`；内部计划见内部工程仓。
 - 协议与架构事实：`../../packages/kernel-session/README.md`。
 - 16 KB 落地：`app/modules/kernel-host/android/src/main/cpp/CMakeLists.txt`、`scripts/android-kernel/{build.mjs,lib.mjs}`、
   `kernel/.cargo/config.toml`（D24 fork 后由 GO 自建）与构建断言。

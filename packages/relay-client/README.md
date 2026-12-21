@@ -1,5 +1,6 @@
-# Phase A：Relay V2 terminal 客户端（纯 TS）
+# Relay V2 terminal 客户端（纯 TS）
 
+> 状态：已实现（Phase A 交付；本文件保留为接口与模块说明）。
 > 层级：协议层。**禁止 import react-native / expo / react**（AGENTS.md 规则 4，`scripts/check-boundaries.mjs` 门禁）。
 
 ## 职责
@@ -17,9 +18,9 @@ NIBI-WORK 形态的连接地基。桌面 `webRemoteControlTransport.ts`（genera
 
 ## 测试
 
-- 直接 import `@nibi/shared/testing/fake-relay-v2`（上游夹具）跑契约测试（Node 环境）。
+- 直接 import `@nibi-go/shared-extract/testing` 的 fake-relay 夹具跑契约测试（Node 环境）。
 - 密文信封：固定 key/nonce 的已知密文对（与桌面侧 `@nibi/shared` crypto 实现跑同一组断言）。
 
 ## 状态
 
-已实现（2026-11-15 复核）：transport/pairing/crypto/handshake/bridge/v4Attachment 等已在 `src/` 落地；不再是骨架。首个实现提交前先定：relay-client 对 `@nibi/shared` 的引用方式（直接 workspace 链接 vs `packages/shared-extract/` 抽取）——见 AGENTS.md 规则 6。
+transport/pairing/crypto/handshake/bridge/v4Attachment 等已在 `src/` 落地；对上游契约的复用方式按 AGENTS.md 规则 6（`packages/shared-extract/` 抽取件）。

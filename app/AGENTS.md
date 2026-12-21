@@ -1,41 +1,26 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# app/ 开发规则
 
-## Expo has changed — do not trust your training data
+本目录是 NIBI-GO 的 **Android-only** Expo SDK 58 / React Native 0.88 应用（`@nibi-go/app`），使用 pnpm workspace。全局架构、安全与验证纪律见 [根 AGENTS.md](../AGENTS.md)。
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
-
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
-
-## Commands
-
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+## 命令（在仓库根执行；也可在 `app/` 内直接 `pnpm ...`）
 
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+pnpm install                                   # 不要用 npm/yarn/bun（锁 pnpm 10.33.2 / Node 24.22.2）
+pnpm --filter @nibi-go/app typecheck           # tsc --noEmit
+pnpm --filter @nibi-go/app test                # Vitest
+pnpm --filter @nibi-go/app start               # Metro
+pnpm --filter @nibi-go/app exec expo run:android  # 本地 prebuild + Gradle 构建并安装
 ```
 
-Run lint and typecheck before declaring any task done.
+- 本应用含自定义原生模块（`modules/kernel-host`、`nibi-phone`、`nibi-updater` 等），**不能用 Expo Go**；也不使用 EAS 云构建/OTA。
+- 原生模块构建前置与产物校验：`node scripts/android-kernel/build.mjs`、`node scripts/android-runtime/build.mjs`、`node scripts/android-runtimes/build.mjs`（分工见根 AGENTS.md 与 `modules/kernel-host/README.md`）。
+- Windows 本地 Android 构建的 MAX_PATH 处理见根 AGENTS.md。
 
-## Navigation & Routing
+## 约定
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
-
-## Building with EAS
-
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
-
-## Rules
-
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- 使用 **Expo Router**：路由在 `src/app/`，`_layout.tsx` 定义导航；非路由组件、hooks、工具放在 `src/app/` 之外。
+- `app/android/` 是 `expo prebuild` 生成目录（gitignore），**不手改**；原生配置改 `app.json` 或 `app/plugins/with*.js`。
+- 只面向 Android（targetSdk 36，无 root / rootfs / PRoot）；不要按 iOS 或 Expo Go 假设写代码。
+- 原生行为只在 `app/modules/*` 实现；`packages/*` 保持纯 TS、可在 Node 单测（D11/D12，见根 AGENTS.md）。
+- 不确定 Expo / React Native API 时，先查与 `package.json` 中 `expo` 大版本匹配的官方文档，不要凭训练记忆。
+- 修改后至少跑 typecheck 与相关 Vitest；无障碍、jniLibs/symlink exec、shell/Node/Python 等真机项未执行时在提交说明里明确标注。

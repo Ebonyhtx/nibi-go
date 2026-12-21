@@ -335,7 +335,7 @@ app uid，能读 App 可读的其他路径。要硬隔离只能限制 shell/解�
   按现代规则处理。
 
 > 实现与验收：`docs/design/phone-control.md`（2026-11-19；开关 1/2 代码完成，
-> 模拟器已验证读屏/截图/硬拒绝；PHK110 真机待验收）。
+> 模拟器已验证读屏/截图/硬拒绝；PHK110 真机已验收通过，含 Shizuku 与 `android_shell`）。
 
 ## 9. 安全模型
 
@@ -371,7 +371,7 @@ app uid，能读 App 可读的其他路径。要硬隔离只能限制 shell/解�
 
 ### Phase 3：Node/Python 原生运行时
 
-- 选择 bionic 构建来源（nodejs-mobile / Termux / NDK 自建），pin 版本；
+- 选择 bionic 构建来源（已定：自建，见 §13.1 #18），pin 版本；
 - 验收：node/python 启动、纯 JS/Python 包、至少 3 个原生 addon（有 Android 构建的）通过；
   记录不支持的包类型与错误文案。
   2026-11-21 完成（PHK110，随包 Node 24.22.3）：**leveldown 6.1.1**（tarball 自带
@@ -427,7 +427,7 @@ app uid，能读 App 可读的其他路径。要硬隔离只能限制 shell/解�
 - 验收：workspace 外写入被内核工具拒绝；shell 逃逸风险在文档/提示中明示；
   50 条命令矩阵回归。
 
-## 11. 待验证/开放问题
+## 11. 待验证/开放问题（设计期清单；结论以 §13 为准）
 
 1. **Node/Python bionic 来源与版本**：nodejs-mobile 是否支持 Node 24；Python 3.12 用
    Termux/Chaquopy/NDK 哪条；16 KB 对齐如何保证。
@@ -469,7 +469,7 @@ app uid，能读 App 可读的其他路径。要硬隔离只能限制 shell/解�
    这是 npm `.bin`、`env node`、git hooks 三条链的共同基础。
 3. **静态二进制要过 bionic TLS 对齐**：静态探针被拒（`TLS segment ... alignment is 8, needs 64`），
    动态 PIE 正常。三件套若静态构建，必须按 Android/bionic 目标处理；16 KB 对齐仍按 D22。
-4. **npm `.bin` 仍未解**：见 §4.2 的提示；Phase 2 验收前必须先做这个 spike。
+4. **npm `.bin` 已解决**：解析与重写由 `nibi-run` shim 落地并在 PHK110 真机验证（见 §13 与 kernel-host README）。
 5. **`./script.sh` 直接执行**：app 数据脚本文件存在时 shell 会直接 exec（被拒），
    `command_not_found_handle` 不会触发；内核 exec 工具必须改写为 `nibi-run script`，
    交互 shell 里应提示用 `bash script`。
@@ -521,7 +521,7 @@ app uid，能读 App 可读的其他路径。要硬隔离只能限制 shell/解�
       `GIT_SSL_CAINFO` / `CURL_CA_BUNDLE` / `SSL_CERT_FILE`；企业 CA 可覆盖这些变量。
     - npm `.bin`：nibi-run 已解析 `$NIBI_PACKAGES/npm/node_modules/.bin/<name>`
       （以及 `pip/bin`），并跳过 `$NIBI_BIN/<name> -> nibi-run` 自身；安装器把 `.bin`
-      重写成 nibi-run shim 的步骤随 Phase 3 的 node 一起做。
+      重写成 nibi-run shim 的步骤已随 Phase 3 的 Node 运行时落地（真机通过）。
 16. **App 启动路径验收抓到的两件事（2026-11-16）**：
     - `KernelService`（默认 `:kernel` 服务模式）仍留在 Phase 1 的 `prepareShell`，没有调用
       `NibiRuntime`；只有进程内路径接了。真机表现是 `:kernel` 起来了但 `files/runtime` 仍为空。

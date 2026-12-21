@@ -53,7 +53,7 @@ NIBI-GO 是 NIBI 生态的移动客户端：**默认主体是 NIBI-GO 本机 AGE
 ### 验证纪律
 
 10. 每个功能模块提交前：`relay-client`/`chat-core` 的测试必须能在 Node 环境跑通（不带 RN 运行时）。
-11. E2E 加密信封（D9）与 Relay 客户端的契约测试直接复用 `@nibi/shared/testing/fake-relay-v2`。
+11. E2E 加密信封（D9）与 Relay 客户端的契约测试直接复用 `@nibi-go/shared-extract/testing` 的 fake-relay 夹具。
 12. 真机验证不可替代的项（无障碍、jniLibs/`:kernel`/symlink exec、shell/Node/Python、iroh 连接迁移），提交说明里明确标注"未在真机验证"及原因。
 
 ### Git 与安全
@@ -71,19 +71,23 @@ NIBI-GO 是 NIBI 生态的移动客户端：**默认主体是 NIBI-GO 本机 AGE
 ## 命令
 
 ```bash
-pnpm install                # 安装依赖
-pnpm -r test                # 全部测试（relay-client/chat-core 须 Node 可跑）
-pnpm --filter relay-client test   # 单包
-pnpm --filter chat-core test
+pnpm install                # 安装依赖（仓库使用 pnpm workspace，不用 npm/yarn/bun）
+pnpm test                   # 全仓单测（relay-client/chat-core 须 Node 可跑）
+pnpm -r typecheck           # 全仓 TypeScript 类型检查
+pnpm --filter @nibi-go/relay-client test   # 单包（包名以 package.json 为准）
+pnpm --filter @nibi-go/chat-core test
 node scripts/check-boundaries.mjs # 架构门禁：层间依赖白名单检查
 node scripts/check-public-repo.mjs # 公开仓门禁：本机路径/凭据/CI 权限检查
-node scripts/android-kernel/build.mjs   # libnibi.so（Rust+NDK，jniLibs）
-node scripts/android-runtime/build.mjs  # bash/busybox/git（Linux/WSL+NDK，jniLibs+assets）
-node scripts/android-runtime/build.mjs --check  # 只校验已落盘运行时产物
+node scripts/android-kernel/build.mjs    # libnibi.so（kernel/ + Rust + NDK，jniLibs）
+node scripts/android-runtime/build.mjs   # 随包 shell 运行时：bash/busybox/git/jq/zip/rg/curl（Linux/WSL + NDK，jniLibs+assets）
+node scripts/android-runtime/build.mjs --check   # 只校验 Phase 2 运行时产物
+node scripts/android-runtimes/build.mjs  # 随包 Node/Python 运行时（Linux/WSL + NDK，assets/nibi-langs.zip）
+node scripts/android-runtimes/build.mjs --check  # 只校验 Phase 3 运行时产物
+# app/ 开发：pnpm --filter @nibi-go/app typecheck|test；方向见 app/AGENTS.md
 
 # 发布（内部检查单在私有工程仓）
 node scripts/keystore.mjs verify <apk>   # 校验 APK 签名证书与发布密钥一致
-node scripts/release.mjs 0.1.1           # 版本号→门禁→prebuild→构建→验签→GitHub Release
+node scripts/release.mjs <version>       # 版本号→门禁→prebuild→构建→验签→GitHub Release
 ```
 
 ### Windows 本地 Android 构建（MAX_PATH）
@@ -108,11 +112,11 @@ Windows 上 ninja 对**对象路径**有 260 字符硬限制，而 `expo-modules
 
 `pnpm install --frozen-lockfile` 不会破坏这两条 junction（已实测）。新机器首次配置一次即可。
 
-（RN 侧 `app/` 的开发命令在 Expo 骨架落地后补充。）
+`app/` 是 Android-only 的 Expo/React Native 应用，使用 pnpm、本地 prebuild + Gradle 构建（不走 Expo Go/EAS）；开发与测试命令见 `README.md`、`CONTRIBUTING.md` 与 `app/AGENTS.md`。
 
 ## 现状与路线
 
 - **Phase A**（NIBI-GO 应用主体 + WORK 远控入口）：代码侧完成（A0–A4），仓库已公开（https://github.com/Ebonyhtx/nibi-go）；发布链路已定（源码仓 Releases + 独立签名密钥）。剩余 owner 输入：真机验证。
-- **Phase C**（本机内核）：C0 已完成（进程内 `libnibi.so`、D20 `:kernel` + Binder/socketpair、会话流/审批/改动卡/折叠、Android shell 桥均真机跑通）。D24/D25 已定案：内核 fork 进本仓、Android 原生运行时（三件套 + Node/Python + `nibi-run`）分阶段实施；设计与阶段见 `docs/design/android-native-runtime.md`，实施状态见内部工程仓（私有）。
+- **Phase C**（本机内核）：C0 已完成（进程内 `libnibi.so`、D20 `:kernel` + Binder/socketpair、会话流/审批/改动卡/折叠、Android shell 桥均真机跑通）。D24/D25 已定案：内核 fork 进本仓、Android 原生运行时（三件套 + Node/Python + `nibi-run`）分阶段实施；设计与实施记录见 `docs/design/android-native-runtime.md`，细节/检查单见内部工程仓。
 - **Phase B**（WORK 形态手机操控路由）：**已取消**（D6，2026-11-12）。手机自动化归 C；将来只有「桌面读手机内容」的窄需求时才做 share-sheet + 少量显式工具。
 - 决策台账 D1–D25 见 `docs/decisions/`；架构总览可视化（历史快照）见 `docs/NIBI-GO架构总览.html`，D24/D25 以 `docs/design/android-native-runtime.md` 为准。

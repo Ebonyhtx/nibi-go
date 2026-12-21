@@ -1,4 +1,4 @@
-# app/modules/kernel-host（Phase C · C0 已完成）
+# app/modules/kernel-host（D24/D25 内核宿主与语言运行时）
 
 > 2026-11-14 上游 T6/T7 交付（nibi-client `697f86cf`），`@nibi-studio/cli-android-arm64@4.1.0`
 > 带 `lib/libnibi.so`（C ABI v1，目标 API 24）；**D24 后 GO 不再消费该包**，内核改由本仓
@@ -24,7 +24,7 @@
 ```bash
 node scripts/android-kernel/build.mjs          # 从 kernel/ 交叉编译 + 落盘 + 校验
 node scripts/android-kernel/build.mjs --check  # 只校验已落盘产物（CI/构建前）
-cd app/android && ./gradlew.bat assembleDebug -PreactNativeArchitectures=arm64-v8a
+cd app/android && ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a   # Windows 用 gradlew.bat
 ```
 
 需要 NDK r27+（`ANDROID_NDK_HOME`，或 `ANDROID_HOME/ndk/27.x`）与 Rust 1.95
@@ -179,7 +179,7 @@ assets/nibi-runtime.{zip,json}  # 由构建脚本生成，不进版本库
   `pwd=/data/data/top.nibistudio.nibigo/files`。该轮修掉两个集成问题：`KernelService`
   漏接 `NibiRuntime`；bash 交叉编译链接了自带的 getcwd 替代实现
   （`bash_cv_getcwd_malloc=yes` 后改用 libc getcwd）。
-- 未完成：npm `.bin` 重写安装器（随 Phase 3 的 node）。
+- npm `.bin` 重写安装器已随 Phase 3 的 Node 运行时落地（见下文 `nibi-run`）。
 
 ## 语言运行时（D25 Phase 3，Python + Node 已完成）
 
@@ -222,17 +222,15 @@ assets/nibi-runtime.{zip,json}  # 由构建脚本生成，不进版本库
 
 - `libnibi.so` / `libnibi_kernel_jni.so` 加载成功；`abiVersion()` = v1；`start() → true`。
 - 第一帧 `startup/storageState` 已按 LF 切帧送到 JS：**dlopen、JNI、线程、切帧全部成立**。
-- 随后内核自己退出：`configuring network egress: … rustls-platform-verifier could not load
-  extra certs`。Android 平台信任库需要 JVM + Context，C ABI 目前没有传入口 →
-  上游票据 T8（内部工程仓，私有）。
+- 当时还暴露过 `configuring network egress: … rustls-platform-verifier could not load
+  extra certs`；已由 T8 S2 的 `nibi_app_server_attach_android` 与平台信任库接线解决（见上文）。
 - 该轮暴露并已修：Kotlin `Sink` 必须用 `ByteArray` 与 JNI 的 `([B)V` 对齐（用 `String` 会
   `NoSuchMethodError` 直接 abort）；`libnibi.so` 无 SONAME，导入目标会把 `DT_NEEDED` 记成
   构建机绝对路径（改为 `-L` + `-l`）。
 
-## 尚未做（后续切片）
+## 后续切片（未做）
 
-1. ⑤ FGS 策略：`dataSync` 的 6h/24h 上限（长任务 `specialUse`/分段）+ `POST_NOTIFICATIONS`
-   运行时请求 + panic 看门狗细化。
+1. panic 看门狗细化。
 2. iroh NDK 与内核共享底座。
 3. 产物体积治理：`libnibi.so` 36.9MB + `libc++_shared.so` 1.8MB（arm64 单 ABI）。
 

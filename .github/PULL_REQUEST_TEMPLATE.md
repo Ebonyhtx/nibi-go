@@ -19,7 +19,7 @@
 ## Public repository checklist
 
 - [ ] No credentials, private keys, internal hostnames/IPs, or machine-specific paths
-- [ ] No kernel source vendored into this repository
+- [ ] No upstream `nibi-client` source tree or external Android kernel npm package vendored; kernel changes stay in `kernel/`
 - [ ] No self-hosted runners, repository secrets, or `pull_request_target` in workflows
 - [ ] New or changed actions are pinned to a full commit SHA
 - [ ] Documentation is public-facing and does not describe internal operations
