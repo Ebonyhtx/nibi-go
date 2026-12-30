@@ -47,21 +47,14 @@ export function marketRegionLabel(region: MarketRegion): string {
 
 /**
  * 把索引或个人源里的插件包下载地址按当前「国内源 / 国外源」展开为按优先级排列的候选 URL 列表：
- * - GitHub Raw / 旧 dl.nibistudio.cn 市场路径 → 国内源优先 jsDelivr + Fastly，国外源优先 GitHub Raw；
+ * - GitHub Raw / jsDelivr 市场路径 → 国内源优先 jsDelivr + Fastly，国外源优先 GitHub Raw；
  * - npm / npmmirror tarball → 国内源优先 registry.npmmirror.com，国外源优先 registry.npmjs.org。
  */
 export function resolvePackageDownloadUrls(url: string, region: MarketRegion): string[] {
   const trimmed = url.trim();
   if (!trimmed) return [];
 
-  // 1) 旧 dl.nibistudio.cn/nibi-go-market/<path> 映射到公开仓库路径
-  const legacyCdnMatch = /^https?:\/\/dl\.nibistudio\.cn\/nibi-go-market\/(.+)$/i.exec(trimmed);
-  if (legacyCdnMatch) {
-    const relPath = legacyCdnMatch[1]!;
-    return buildGithubCandidateUrls("Ebonyhtx", "nibi-go-market", "main", relPath, region);
-  }
-
-  // 2) GitHub Raw: https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>
+  // 1) GitHub Raw: https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>
   const ghRawMatch = /^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/i.exec(
     trimmed,
   );
@@ -70,7 +63,7 @@ export function resolvePackageDownloadUrls(url: string, region: MarketRegion): s
     return buildGithubCandidateUrls(owner!, repo!, ref!, relPath!, region);
   }
 
-  // 3) jsDelivr GitHub: https://(cdn|fastly).jsdelivr.net/gh/<owner>/<repo>@<ref>/<path>
+  // 2) jsDelivr GitHub: https://(cdn|fastly).jsdelivr.net/gh/<owner>/<repo>@<ref>/<path>
   const jsdMatch =
     /^https?:\/\/(?:cdn|fastly)\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)@([^/]+)\/(.+)$/i.exec(trimmed);
   if (jsdMatch) {
@@ -78,7 +71,7 @@ export function resolvePackageDownloadUrls(url: string, region: MarketRegion): s
     return buildGithubCandidateUrls(owner!, repo!, ref!, relPath!, region);
   }
 
-  // 4) npm / npmmirror tarball
+  // 3) npm / npmmirror tarball
   if (
     trimmed.startsWith("https://registry.npmjs.org/") ||
     trimmed.startsWith("https://registry.npmmirror.com/")

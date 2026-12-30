@@ -21,7 +21,6 @@ import { readPluginManifest, type PluginManifest } from "@nibi-go/plugin-contrac
 
 import { pickText } from "../i18n";
 import { fetchBytesWithProgress } from "./fetchBytes";
-import { ensureLicenseLoaded, pluginLicenseDecision } from "./license";
 import {
   currentMarketRegion,
   resolvePackageDownloadUrls,
@@ -35,7 +34,6 @@ import {
   parseNpmSpec,
 } from "./npmRegistry";
 import { scanNpmPackageEnvSpecs } from "./npmEnvScan";
-import { forgetInstalledPlugin, recordInstalledPlugin } from "./paid";
 import {
   inspectPluginArchive,
   MANIFEST_FILE,
@@ -107,7 +105,6 @@ export async function installPluginArchiveBytes(
     expectedId?: string;
     expectedVersion?: string;
     expectedSha256?: string;
-    paid?: boolean;
     origin?: PluginSourceMeta["origin"];
   } = {},
 ): Promise<InstallOutcome> {
@@ -265,9 +262,6 @@ export async function installPluginArchiveBytes(
     return { ok: false, reason: pickText(`写入失败：${detail}`, `Write failed: ${detail}`) };
   }
 
-  await recordInstalledPlugin(dir, parsed.manifest.version, Boolean(options.paid)).catch(() => {
-    // 记录失败不影响已落盘的插件；门禁仍可从市场快照取 paid。
-  });
   return { ok: true, dir, manifest: parsed.manifest };
 }
 
@@ -286,7 +280,6 @@ export async function installNpmPlugin(params: {
   alwaysLoad?: boolean;
   timeoutMs?: number;
   strictInstallScripts?: boolean;
-  paid?: boolean;
   origin?: PluginSourceMeta["origin"];
   region?: MarketRegion;
   signal?: AbortSignal;
@@ -472,7 +465,6 @@ export async function installNpmPlugin(params: {
     await staging.move(target);
     safeDeleteDir(trash);
 
-    await recordInstalledPlugin(dir, parsed.manifest.version, Boolean(params.paid)).catch(() => {});
     const warnings = [...postcheck.warnings];
     if (resolvedEnv.length > 0) {
       const namesZh = resolvedEnv
@@ -517,19 +509,6 @@ export async function installMarketPlugin(
     onStatus?: (message: string) => void;
   } = {},
 ): Promise<InstallOutcome> {
-  if (entry.paid) {
-    await ensureLicenseLoaded();
-    const decision = pluginLicenseDecision(entry.id);
-    if (!decision.allowed) {
-      return {
-        ok: false,
-        reason: pickText(
-          `尚未完成账号授权：${decision.reason}`,
-          `Account authorization required: ${decision.reason}`,
-        ),
-      };
-    }
-  }
   const dir = pluginDirOf(entry);
   if (BUNDLED_PLUGINS.some((plugin) => plugin.dir === dir)) {
     return {
@@ -553,7 +532,6 @@ export async function installMarketPlugin(
       alwaysLoad: entry.package.alwaysLoad,
       timeoutMs: entry.package.timeoutMs,
       strictInstallScripts: true,
-      paid: entry.paid !== undefined,
       origin: "market",
       region: options.region,
       signal: options.signal,
@@ -594,7 +572,6 @@ export async function installMarketPlugin(
     expectedId: entry.id,
     expectedVersion: entry.version,
     expectedSha256: entry.package.sha256,
-    paid: entry.paid !== undefined,
     origin: "market",
   });
 }
@@ -669,6 +646,5 @@ export async function uninstallMarketPlugin(dir: string): Promise<boolean> {
   const target = new Directory(pluginsRoot(), dir);
   if (!target.exists) return false;
   target.delete();
-  await forgetInstalledPlugin(dir).catch(() => {});
   return true;
 }

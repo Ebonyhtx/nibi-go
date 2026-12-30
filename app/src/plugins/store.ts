@@ -20,7 +20,6 @@ import type { KernelMcpServer } from "@nibi-go/kernel-session";
 
 import { pickText } from "../i18n";
 import { BUNDLED_PLUGINS, MANIFEST_FILE, RETIRED_SAMPLE_DIRS } from "./samples";
-import { ensureLicenseLoaded, pluginLicenseDecision } from "./license";
 import { scanNpmPackageEnvSpecs } from "./npmEnvScan";
 import {
   inferNpmPackageFromEntry,
@@ -33,7 +32,6 @@ import {
   STANDARD_MANIFEST_PATHS,
   synthesizeHostManifestFromStandard,
 } from "./packageFiles";
-import { paidPluginIds } from "./paid";
 
 export interface LoadedPluginSourceMeta {
   kind: "nibi-go" | "standard" | "skill-bundle" | "npm";
@@ -60,8 +58,6 @@ export interface LoadedPlugin {
   kernelName?: string;
   /** 安装来源元数据（npm / standard / skill-bundle / nibi-go）。 */
   sourceMeta?: LoadedPluginSourceMeta;
-  /** 付费插件缺少授权时的原因（有值即视为不可启用）。 */
-  licenseBlocked?: string;
   /** MCP 入口的绝对路径（没有 runtime 时为 undefined）。 */
   entryPath?: string;
   /** 生效的设置值（清单默认值 + 用户保存值；已按类型收敛）。 */
@@ -582,8 +578,6 @@ export async function loadPlugins(): Promise<LoadedPlugin[]> {
   const stored = await readSettings();
   const storedEnvs = await readCustomEnvs();
   const profile = hostProfile();
-  await ensureLicenseLoaded();
-  const paid = await paidPluginIds();
   return pluginDirs().map(({ dir: pluginDir, bundled }) => {
     const dir = new Directory(Paths.document, PLUGINS_DIR, pluginDir);
     const standardRaw = readStandardManifestFromDir(dir);
@@ -621,8 +615,6 @@ export async function loadPlugins(): Promise<LoadedPlugin[]> {
       ? stripFileScheme(new File(dir, runtime.entry).uri)
       : undefined;
     const manifestId = parsed.manifest.id;
-    const license = paid.has(manifestId) ? pluginLicenseDecision(manifestId) : null;
-    const licenseBlocked = license && !license.allowed ? license.reason : undefined;
     const detectedEnvVars = detectInstalledNpmEnvVars(
       dir,
       pluginDir,
@@ -633,7 +625,7 @@ export async function loadPlugins(): Promise<LoadedPlugin[]> {
       dir: pluginDir,
       root: stripFileScheme(dir.uri),
       parsed,
-      enabled: parsed.status === "ready" && !disabled.has(manifestId) && !licenseBlocked,
+      enabled: parsed.status === "ready" && !disabled.has(manifestId),
       bundled,
       ...(kernelName ? { kernelName } : {}),
       ...(effectiveSourceMeta ? { sourceMeta: effectiveSourceMeta } : {}),
@@ -641,21 +633,12 @@ export async function loadPlugins(): Promise<LoadedPlugin[]> {
       customEnv: storedEnvs[manifestId] ?? {},
       ...(detectedEnvVars ? { detectedEnvVars } : {}),
       ...(entryPath ? { entryPath } : {}),
-      ...(licenseBlocked ? { licenseBlocked } : {}),
     };
   });
 }
 
 /** 启用/停用（按 manifest id 存；同一个 id 换目录也保持状态）。 */
 export async function setPluginEnabled(id: string, enabled: boolean): Promise<void> {
-  if (enabled) {
-    await ensureLicenseLoaded();
-    const paid = await paidPluginIds();
-    if (paid.has(id)) {
-      const decision = pluginLicenseDecision(id);
-      if (!decision.allowed) throw new Error(decision.reason);
-    }
-  }
   const disabled = await readDisabled();
   if (enabled) disabled.delete(id);
   else disabled.add(id);

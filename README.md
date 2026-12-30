@@ -6,7 +6,7 @@
   <p>
     <strong>简体中文</strong> ·
     <a href="README.en.md">English</a> ·
-    <a href="https://nibistudio.top">官网下载</a> ·
+    <a href="https://github.com/Ebonyhtx/nibi-go/releases">GitHub Releases</a> ·
     <a href="https://github.com/Ebonyhtx/nibi-go-market">官方插件市场</a> ·
     <a href="docs/README.md">架构与设计文档</a>
   </p>
@@ -15,7 +15,7 @@
 **NIBI-GO** 是 NIBI 生态的 **Android 移动客户端**：把 Rust 原生内核、随包命令行运行时、文件工作区、子智能体、文档套件和可验证的插件生态装进一台手机，让你离开电脑也能直接推进真实工作。
 
 - **NIBI-GO（默认主体）**：手机本机 AI Agent 工作台，免 Root、免 PRoot、本地优先；拥有独立于桌面端的移动端插件体系。
-- **NIBI-WORK（内置远控入口）**：从 GO 侧栏一键进入，通过 Relay V2 端到端加密通道连接桌面端 [NIBI](https://github.com/Ebonyhtx/nibi-client)，随时查看长任务进度、回复提问与处理待审批操作。
+- **NIBI-WORK（内置远控入口）**：从 GO 侧栏一键进入，零默认官服，通过用户自建中继（BYO-Relay）、局域网或 Tailscale 直连桌面端 [NIBI](https://github.com/Ebonyhtx/nibi-client)，随时查看长任务进度、回复提问与处理待审批操作。
 
 ---
 
@@ -53,14 +53,14 @@
 | **像素桌宠与离线悬浮小鸟** | 应用内 Skia 最近邻渲染、UI 线程帧驱动（后台与失焦自动停帧）；离开 NIBI-GO 或执行手机操控时，原生 `StatusBubble` 以同一像素小鸟随行桌面，拖动展翅、单击回前台。 |
 | **文档套件与独立插件市场** | 随包内置 Word / Excel / PowerPoint / PDF 与图表可视化套件；接入独立签名市场 [nibi-go-market](https://github.com/Ebonyhtx/nibi-go-market)，支持标准 ZIP 插件与纯 JS npm MCP 服务器原生安装、环境变量自动检测及国内/国外双镜像源切换。 |
 | **横屏、平板与实时双语** | 遵循 Material 3 窗口断点与安全区自适应（手机横屏、折叠屏与平板常驻侧栏/居中弹层）；设置页支持简体中文 / English 实时热切换与浅色暖纸 / 墨夜深色双主题。 |
-| **NIBI-WORK 手机远控** | 扫码配对桌面端 NIBI，端到端加密同步会话、工具进度与审批请求；配合前台保活服务与系统通知，不错过长任务节点。 |
+| **NIBI-WORK 手机远控** | 零默认官服：支持扫码配对（自建中继 + 一次性配对码）或手动连接自建 `wss://`、局域网 `ws://192.168.x.x`、Tailscale `100.x.y.z` / `*.ts.net`，端到端加密同步会话与审批请求。 |
 | **可选手机操控（双开关显式授权）** | 默认关闭；按需开启无障碍读屏点按（开关 1）与 Shizuku 高级模式（开关 2），敏感操作显式确认，权限边界清晰可控。 |
 
 ---
 
 ## 产品原则
 
-- **本地优先**：会话记录、项目工作区、项目级记忆与模型配置默认留在设备本地；远控与云端登录均为显式动作。
+- **本地优先**：会话记录、项目工作区、项目级记忆与模型配置默认留在设备本地，模型请求 100% 走用户自有 API Key / 自定义 Base URL / 本地模型；远控连接均为用户显式配置的自建中继或私网直连。
 - **过程可核查**：工具调用、文件改动、子智能体轨迹与文档产物都可直接打开回看，不把“模型说完成了”当成完成。
 - **权限有边界**：Shell / 运行时、无障碍操控与第三方插件均为显式授权能力面；API Key 留在内核与系统安全存储，不透传给子进程环境。
 - **可验证分发**：官方插件索引采用 Ed25519 签名，所有 ZIP 与 npm MCP 产物按 `sha256` / SRI 完整性校验，安装 APK 校验发布签名证书指纹。
@@ -92,7 +92,7 @@
 | `packages/chat-core` | 聊天状态机：V4 reducer、replay/gap 对账、审批状态机（纯 TS、无 RN 依赖） |
 | `packages/shared-extract` | 抽取自 [nibi-client](https://github.com/Ebonyhtx/nibi-client) 的协议契约（来源见 [NOTICE.md](NOTICE.md)） |
 | `packages/phone-tools` | 跨平台手机工具面接口契约 |
-| `packages/market-index`、`packages/plugin-contract`、`packages/plugin-license` | 插件清单契约、Ed25519 索引验签与设备授权纯 TS 库 |
+| `packages/market-index`、`packages/plugin-contract` | 插件清单契约与 Ed25519 索引验签纯 TS 库 |
 | `docs/` | 架构决策台账（D1–D25）与公开设计规格（入口 [docs/README.md](docs/README.md)） |
 | `scripts/` | 架构边界门禁、公开仓脱敏/元数据门禁、内核与运行时构建脚本 |
 
@@ -129,11 +129,11 @@ pnpm exec expo run:android    # 构建并安装到连接设备 / 模拟器
 
 | 变量 | 用途 |
 |---|---|
-| `EXPO_PUBLIC_NIBI_GO_OIDC_CLIENT_ID` | NIBI 账号中心 OIDC native app client id（回调 `nibigo://login`） |
-| `EXPO_PUBLIC_NIBI_ENDPOINT_ORIGIN` | 业务 / 中继端点 origin 覆盖（自建联调用） |
-| `EXPO_PUBLIC_NIBI_RELAY_WS_URL` | Relay V2 WebSocket 入口覆盖 |
-| `EXPO_PUBLIC_NIBI_AUTH_ORIGIN` | 账号/登录 origin 覆盖（自建联调用） |
-| `EXPO_PUBLIC_NIBI_RELEASE_REPO` | 应用内更新检查仓（`owner/repo`） |
+| `EXPO_PUBLIC_NIBI_ENDPOINT_ORIGIN` | 可选：自建中继 / 远控端点 origin 预设（默认置空，零官服） |
+| `EXPO_PUBLIC_NIBI_RELAY_WS_URL` | 可选：自建 Relay V2 WebSocket URL 预设（默认置空） |
+| `EXPO_PUBLIC_NIBI_WORK_URL` | 可选：自建远控 Web UI 地址覆盖 |
+| `EXPO_PUBLIC_NIBI_RELEASE_REPO` | 应用内更新检查仓（默认 `Ebonyhtx/nibi-go`，走 GitHub Releases） |
+| `EXPO_PUBLIC_NIBI_UPDATE_MANIFEST` | 可选：自建 Ed25519 签名更新清单 URL（未配置时默认直连 GitHub Releases） |
 | `NIBIGO_CXX_STAGING` / `NIBIGO_CMAKE_VERSION` | Windows 原生构建缓存目录 / CMake 版本覆盖 |
 
 ---

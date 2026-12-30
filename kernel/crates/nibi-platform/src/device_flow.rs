@@ -16,12 +16,12 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tokio_util::sync::CancellationToken;
 
-pub const AUTH_ORIGIN: &str = "https://auth.nibistudio.cn";
-/// OIDC native app：CLI/TUI（client id 是公开标识，不是密钥）。
-pub const TUI_CLIENT_ID: &str = "393742196290879492";
-pub const OIDC_PROJECT_ID: &str = "393742195619790852";
-pub const OIDC_SCOPE: &str =
-    "openid profile email offline_access urn:zitadel:iam:org:project:id:393742195619790852:aud";
+/// 开源去中心化口径：默认不内置任何官方账号中心或私有 OIDC 客户端/项目 ID；
+/// 仅在用户显式配置自建认证服务（`NIBI_AUTH_ORIGIN`）时使用。
+pub const AUTH_ORIGIN: &str = "";
+pub const TUI_CLIENT_ID: &str = "";
+pub const OIDC_PROJECT_ID: &str = "";
+pub const OIDC_SCOPE: &str = "openid profile email offline_access";
 pub const DEVICE_GRANT_TYPE: &str = "urn:ietf:params:oauth:grant-type:device_code";
 pub const REFRESH_GRANT_TYPE: &str = "refresh_token";
 pub const DEFAULT_POLL_INTERVAL_MS: u64 = 5_000;
@@ -110,12 +110,18 @@ pub struct UserProfile {
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum PollResult {
     Pending,
-    SlowDown { interval_ms: u64 },
-    Ready { token: TokenSet },
+    SlowDown {
+        interval_ms: u64,
+    },
+    Ready {
+        token: TokenSet,
+    },
     Expired,
     Denied,
     /// 其他错误：Node 抛 `error_description`（没有时 `登录失败（<error>）`）。
-    Failed { message: String },
+    Failed {
+        message: String,
+    },
 }
 
 /// HTTP 传输（实现挂在调用方的网络出口上；单测用替身）。返回状态码与解析后的 JSON
@@ -127,11 +133,7 @@ pub trait Transport: Send + Sync {
         url: &str,
         fields: &[(&str, String)],
     ) -> Result<(u16, serde_json::Value), String>;
-    async fn get_bearer(
-        &self,
-        url: &str,
-        token: &str,
-    ) -> Result<(u16, serde_json::Value), String>;
+    async fn get_bearer(&self, url: &str, token: &str) -> Result<(u16, serde_json::Value), String>;
 }
 
 /// 账号中心的客户端（Node `createNibiDeviceLoginClient`）。
@@ -173,12 +175,23 @@ impl<'a> Client<'a> {
         &self.origin
     }
 
+    fn require_origin(&self) -> Result<&str, DeviceFlowError> {
+        if self.origin.is_empty() {
+            return Err(DeviceFlowError::Http(
+                "NIBI_AUTH_ORIGIN is not configured; use your own provider API key, custom base URL, or local model"
+                    .to_owned(),
+            ));
+        }
+        Ok(&self.origin)
+    }
+
     /// `POST device_authorization`；缺字段、`expires_in` 非法按 Node 报错。
     pub async fn start(&self) -> Result<DeviceAuthorization, DeviceFlowError> {
+        let origin = self.require_origin()?;
         let fields = device_authorization_form(&self.client_id, &self.scope);
         let (status, payload) = self
             .transport
-            .post_form(&device_authorization_url(&self.origin), &fields)
+            .post_form(&device_authorization_url(origin), &fields)
             .await
             .map_err(DeviceFlowError::Http)?;
         if !(200..300).contains(&status) {
@@ -189,10 +202,11 @@ impl<'a> Client<'a> {
 
     /// 一次轮询（`POST token`，`grant_type=urn:ietf:params:oauth:grant-type:device_code`）。
     pub async fn poll(&self, device_code: &str) -> Result<PollResult, DeviceFlowError> {
+        let origin = self.require_origin()?;
         let (status, payload) = self
             .transport
             .post_form(
-                &token_url(&self.origin),
+                &token_url(origin),
                 &token_form(&self.client_id, device_code),
             )
             .await
@@ -207,10 +221,11 @@ impl<'a> Client<'a> {
 
     /// 用 refresh token 换新的一对令牌（`grant_type=refresh_token`）。
     pub async fn refresh(&self, refresh_token: &str) -> Result<TokenSet, DeviceFlowError> {
+        let origin = self.require_origin()?;
         let (status, payload) = self
             .transport
             .post_form(
-                &token_url(&self.origin),
+                &token_url(origin),
                 &refresh_form(&self.client_id, refresh_token),
             )
             .await
@@ -223,13 +238,16 @@ impl<'a> Client<'a> {
 
     /// 读账号资料（`GET userinfo`，Bearer）。
     pub async fn user_info(&self, access_token: &str) -> Result<UserProfile, DeviceFlowError> {
+        let origin = self.require_origin()?;
         let (status, payload) = self
             .transport
-            .get_bearer(&userinfo_url(&self.origin), access_token)
+            .get_bearer(&userinfo_url(origin), access_token)
             .await
             .map_err(DeviceFlowError::Http)?;
         if !(200..300).contains(&status) {
-            return Err(DeviceFlowError::Http("读取账号资料失败，请重新登录".to_owned()));
+            return Err(DeviceFlowError::Http(
+                "读取账号资料失败，请重新登录".to_owned(),
+            ));
         }
         parse_user_profile(&payload)
     }
@@ -251,7 +269,9 @@ impl<'a> Client<'a> {
                 PollResult::Expired => return Err(DeviceFlowError::Expired),
                 PollResult::Denied => return Err(DeviceFlowError::Denied),
                 PollResult::Failed { message } => return Err(DeviceFlowError::Failed(message)),
-                PollResult::SlowDown { interval_ms: slower } => interval_ms = slower,
+                PollResult::SlowDown {
+                    interval_ms: slower,
+                } => interval_ms = slower,
                 PollResult::Pending => {}
             }
             let remaining_ms = authorization.expires_at_ms.saturating_sub((self.now)());

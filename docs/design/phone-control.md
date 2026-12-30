@@ -262,7 +262,7 @@ MCP `instructions` 在握手时按同一份状态生成（无障碍/截屏/高�
   `settings delete`（`Deleted 1 rows`）→ 再读（`null`）。宿主侧复核：文件不存在、设置键为
   `null`，无残留。
 - **应用管理写操作也已验证（2026-11-20，同一台 PHK110）**：用自建 8.5 KB 测试 APK
-  `top.nibistudio.nibiprobe` 走完整链路：
+  `dev.nibi.probe` 走完整链路：
   - `pm install`：先 `cp /sdcard/Download/… /data/local/tmp/` 再 `pm install -r`（`/sdcard`
     是 FUSE 挂载，`system_server` 读不到，直接装会报 `Failure [INSTALL_FAILED_INVALID_URI]`）。
     ColorOS 会对 shell 发起的未知来源安装弹系统安装器要求点「安装」；确认后安装成功

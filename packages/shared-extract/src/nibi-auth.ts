@@ -1,52 +1,32 @@
-// 来源: nibi-client@ff1c5f4f packages/shared/src/nibiAuth.ts（未改写语义，全文抽取）
 /**
- * NIBI 账号中心（Zitadel）的公开常量。
+ * 自建账号/OIDC 配置常量（开源去中心化口径：默认全部置空，不内置任何官方账号中心）。
  *
- * 桌面端、CLI/TUI 与官网登录都指向同一个账号中心；客户端里出现第二份客户端 id
- * 或 scope 拼装，就会在"桌面能登录、CLI 说令牌无效"这类问题上浪费排查时间。
- * client id 属于 OIDC 公开标识，不是密钥。
+ * 模型请求 100% 走用户自有 API Key、自定义 Base URL 或本地模型；
+ * 远程连接走用户自建中继（BYO-Relay）、局域网或 Tailscale 直连。
  */
 
-/** 账号中心 origin（auth.nibistudio.cn 的 OIDC/Device Flow 入口） */
-export const NIBI_AUTH_ORIGIN = "https://auth.nibistudio.cn";
+/** 自建账号中心 origin（缺省为空；仅用户显式通过 NIBI_AUTH_ORIGIN 指定时生效）。 */
+export const NIBI_AUTH_ORIGIN = "";
 
-/** Zitadel 项目 id：access token 的 aud 必须带它，服务端 verifyBearer 才认。 */
-export const NIBI_OIDC_PROJECT_ID = "393742195619790852";
+/** 可选自建 OIDC 项目 id（缺省为空）。 */
+export const NIBI_OIDC_PROJECT_ID = "";
 
-/** OIDC native app：桌面端（授权码 + PKCE，nibi:// 深链回调） */
-export const NIBI_DESKTOP_OIDC_CLIENT_ID = "393742196089552900";
+/** 可选自建 OIDC native app client id：桌面端（缺省为空）。 */
+export const NIBI_DESKTOP_OIDC_CLIENT_ID = "";
 
-/** OIDC native app：CLI/TUI（Device Authorization Grant） */
-export const NIBI_TUI_OIDC_CLIENT_ID = "393742196290879492";
+/** 可选自建 OIDC native app client id：CLI/TUI（缺省为空）。 */
+export const NIBI_TUI_OIDC_CLIENT_ID = "";
 
-/**
- * OIDC native app：NIBI-GO 移动端（授权码 + PKCE，`nibigo://login` 深链回调）。
- * 2026-11-12 在账号中心注册（appId 399176882886541317）。client id 是公开标识，
- * 与桌面/CLI/Web 一样随源码分发；需要临时联调时用 EXPO_PUBLIC_NIBI_GO_OIDC_CLIENT_ID 覆盖。
- */
-export const NIBI_GO_OIDC_CLIENT_ID = "399176882886606853";
+/** 可选自建 OIDC native app client id：移动端（缺省为空）。 */
+export const NIBI_GO_OIDC_CLIENT_ID = "";
 
-/**
- * OIDC SPA app：手机远控 Web 页（授权码 + PKCE，无 client secret）。
- * 回调必须与页面同源：`{endpointOrigin}/remote/v4`。Zitadel 要求 redirect_uri 与登记值
- * **完全一致**，所以二维码参数只能放在 state 里，不能拼到回调地址上。
- */
-export const NIBI_WEB_OIDC_CLIENT_ID = "396486558825381892";
+/** 可选自建 OIDC SPA client id：自建远控 Web 页（缺省为空）。 */
+export const NIBI_WEB_OIDC_CLIENT_ID = "";
 
-/**
- * NIBI 登录 scope。
- * offline_access 用来拿 refresh_token；project aud scope 让 access token 带上项目 audience，
- * 否则 api.nibistudio.cn 的鉴权会以"令牌无效"拒掉一个完全正常的登录。
- */
-export const NIBI_OIDC_SCOPE = [
-  "openid",
-  "profile",
-  "email",
-  "offline_access",
-  `urn:zitadel:iam:org:project:id:${NIBI_OIDC_PROJECT_ID}:aud`,
-].join(" ");
+/** 标准 OIDC scope（不绑定任何托管项目 audience）。 */
+export const NIBI_OIDC_SCOPE = ["openid", "profile", "email", "offline_access"].join(" ");
 
-/** 读环境变量覆盖（联调与自建账号中心用；空值按未设置处理）。 */
+/** 读环境变量覆盖（自建认证服务用；空值或未设置返回空字符串，不回退官服）。 */
 export function resolveNibiAuthOrigin(
   env: Record<string, string | undefined> = {},
 ): string {

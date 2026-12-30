@@ -24,4 +24,4 @@ ZCode 及其他上游项目名称仅用于来源说明，归各自权利人所�
 
 ## 联系
 
-超出上述范围使用 NIBI 标识，请联系 `contact@nibistudio.cn`。
+超出上述范围使用 NIBI 标识，请通过 https://github.com/Ebonyhtx/nibi-go/issues 联系项目维护者。

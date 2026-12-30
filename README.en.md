@@ -6,7 +6,7 @@
   <p>
     <a href="README.md">简体中文</a> ·
     <strong>English</strong> ·
-    <a href="https://nibistudio.top">Website</a> ·
+    <a href="https://github.com/Ebonyhtx/nibi-go/releases">Releases</a> ·
     <a href="https://github.com/Ebonyhtx/nibi-go-market">Official Plugin Market</a> ·
     <a href="docs/README.md">Docs &amp; ADRs</a>
   </p>
@@ -15,7 +15,7 @@
 **NIBI-GO** is the **Android mobile client** of the NIBI ecosystem. It packs a native Rust kernel, bundled command-line runtimes, a local workspace explorer, subagents, an Office/PDF document suite, and a cryptographically signed plugin ecosystem into your phone — so real engineering and document work continues away from your desk.
 
 - **NIBI-GO (default app body)**: an on-device Android AI agent workbench — rootless, PRoot-free, local-first, with an independent mobile plugin ecosystem.
-- **NIBI-WORK (built-in remote entry)**: one tap from the drawer to connect to desktop [NIBI](https://github.com/Ebonyhtx/nibi-client) over an end-to-end encrypted Relay V2 channel to monitor long-running tasks, answer prompts, and approve actions.
+- **NIBI-WORK (built-in remote entry)**: one tap from the drawer to connect to desktop [NIBI](https://github.com/Ebonyhtx/nibi-client) via your own BYO-Relay, LAN, or Tailscale — zero default centralized servers — with E2E encryption for tasks, prompts, and approvals.
 
 ---
 
@@ -53,14 +53,14 @@ Both the in-app pixel companion and the off-app floating overlay bird share a si
 | **Pixel Companion & Floating Status Bird** | Skia nearest-neighbor rendering on the UI thread (auto-paused in background); when you leave NIBI-GO or run phone tasks, the native `StatusBubble` pixel bird floats alongside you, flaps when dragged, and brings you right back on tap. |
 | **Office Suite & Signed Plugin Market** | Ships with built-in Word / Excel / PowerPoint / PDF and Charts plugins; connects to [nibi-go-market](https://github.com/Ebonyhtx/nibi-go-market) for Ed25519-signed standard ZIP plugins and pure-JS npm MCP servers with automatic env-var detection and CN/Global mirror switching. |
 | **Landscape, Tablet & Live Bilingual UI** | Material 3 adaptive breakpoints (safe-area aware phone landscape, persistent tablet sidebar/rail, centered wide sheets); real-time Simplified Chinese / English switching and Light Paper / Ink Night dark themes. |
-| **NIBI-WORK Desktop Remote Control** | QR pairing with desktop NIBI over Relay V2 E2E encryption, foreground keep-alive service, and push notifications for approvals and completed tasks. |
+| **NIBI-WORK Desktop Remote Control** | Zero default servers: QR pairing with your self-hosted relay & one-time CSPRNG ticket, or manual `wss://`, LAN `ws://192.168.x.x`, and Tailscale `100.x.y.z` / `*.ts.net` connection over Relay V2 E2E encryption. |
 | **Opt-in Phone Control (Dual Explicit Toggles)** | Off by default; enable Accessibility screen-read/tap (Toggle 1) and Shizuku advanced shell mode (Toggle 2) independently with explicit approval prompts. |
 
 ---
 
 ## Product Principles
 
-- **Local-first**: conversations, workspaces, per-project memory, and provider configs stay on your device by default; remote control and account login are always explicit actions.
+- **Local-first**: conversations, workspaces, per-project memory, and provider configs stay on your device by default; model requests go 100% through your own API key, custom base URL, or local model, and remote control connects only to user-configured BYO-Relay / LAN / Tailscale endpoints.
 - **Inspectable outcomes**: tool calls, file changes, subagent logs, and generated documents can all be inspected directly instead of trusting a summary alone.
 - **Explicit capability boundaries**: shell/runtime tools, phone automation, and third-party plugins require explicit opt-in; provider API keys remain in the kernel/keystore and never leak into child-process environments.
 - **Verifiable distribution**: the official plugin index is Ed25519-signed, every ZIP and npm MCP package is verified by `sha256` / SRI digest, and release APKs verify against the release signing certificate fingerprint.
@@ -92,7 +92,7 @@ This repository contains all buildable public source code for NIBI-GO. Release s
 | `packages/chat-core` | Pure-TS chat state machine: V4 reducer host, replay/gap recovery, approvals (no RN dependency) |
 | `packages/shared-extract` | Protocol contracts extracted from [nibi-client](https://github.com/Ebonyhtx/nibi-client) (see [NOTICE.md](NOTICE.md)) |
 | `packages/phone-tools` | Platform-neutral phone tool interface contracts |
-| `packages/market-index`, `packages/plugin-contract`, `packages/plugin-license` | Pure-TS plugin manifest schemas, Ed25519 index verifier, and device license verifier |
+| `packages/market-index`, `packages/plugin-contract` | Pure-TS plugin manifest schemas and Ed25519 index verifier |
 | `docs/` | Public architecture decision ledger (D1–D25) and design specs ([docs/README.md](docs/README.md)) |
 | `scripts/` | Architecture boundary gate, public-repo leak & image metadata gate, kernel/runtime build tools |
 
@@ -129,11 +129,11 @@ See [app/.env.example](app/.env.example):
 
 | Variable | Purpose |
 |---|---|
-| `EXPO_PUBLIC_NIBI_GO_OIDC_CLIENT_ID` | OIDC native app client id for NIBI account login (`nibigo://login`) |
-| `EXPO_PUBLIC_NIBI_ENDPOINT_ORIGIN` | Endpoint origin override for self-hosted testing |
-| `EXPO_PUBLIC_NIBI_RELAY_WS_URL` | Relay V2 WebSocket URL override |
-| `EXPO_PUBLIC_NIBI_AUTH_ORIGIN` | Account/login origin override for self-hosted testing |
-| `EXPO_PUBLIC_NIBI_RELEASE_REPO` | GitHub release repository (`owner/repo`) for in-app update checks |
+| `EXPO_PUBLIC_NIBI_ENDPOINT_ORIGIN` | Optional preset self-hosted relay endpoint origin (empty by default; zero official servers) |
+| `EXPO_PUBLIC_NIBI_RELAY_WS_URL` | Optional preset Relay V2 WebSocket URL (empty by default) |
+| `EXPO_PUBLIC_NIBI_WORK_URL` | Optional self-hosted remote Web UI URL override |
+| `EXPO_PUBLIC_NIBI_RELEASE_REPO` | GitHub release repository (`owner/repo`, default `Ebonyhtx/nibi-go`) for in-app update checks |
+| `EXPO_PUBLIC_NIBI_UPDATE_MANIFEST` | Optional custom Ed25519-signed update manifest URL (defaults directly to GitHub Releases) |
 | `NIBIGO_CXX_STAGING` / `NIBIGO_CMAKE_VERSION` | Windows CMake build directory / version overrides |
 
 ---

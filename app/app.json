@@ -21,7 +21,7 @@
       "permissions": [
         "android.permission.CAMERA"
       ],
-      "package": "top.nibistudio.nibigo",
+      "package": "dev.nibi.go",
       "versionCode": 10
     },
     "plugins": [

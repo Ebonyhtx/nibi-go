@@ -33,7 +33,7 @@ export interface UpdateInfo {
   size?: number;
 }
 
-/** 签名清单 `update.json`：dl 主源与 GitHub 兜底共用同一份权威版本信息。 */
+/** 可选自定义签名清单 `update.json`（与 GitHub Releases 共用同一份版本校验契约）。 */
 export interface UpdateManifest {
   schemaVersion: 1;
   kind: "nibi-go-app-update";

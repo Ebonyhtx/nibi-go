@@ -534,7 +534,7 @@ app uid，能读 App 可读的其他路径。要硬隔离只能限制 shell/解�
       真机 `pwd` 返回 `/data/data/.../files`。
     - 验收证据：App 内 mock 模型 → Bash 工具 → 审批 → 输出
       `SHELL=…/runtime/bin/bash`、`BASH_VERSION=5.2.37(1)-release`，
-      并写出 `pwd-proof.txt`（`/data/data/top.nibistudio.nibigo/files`）。
+      并写出 `pwd-proof.txt`（`/data/data/dev.nibi.go/files`）。
 18. **Phase 3 运行时选型改为自建（2026-11-16 运营者决定，不用 Termux 二进制）**：
     - **Python 3.13.18 已完成并真机验证**：CPython 官方 Android 支持；宿主 Python
       out-of-tree → 用 NDK 交叉编译；自建 libffi 3.4.8 / zlib 1.3.1（PIC）与

@@ -1,50 +1,52 @@
-// 构建期/运行时端点配置（联调用 EXPO_PUBLIC_* 环境变量覆盖）。
-// 常量真源在 @nibi-go/shared-extract（规则 6 抽取件），此处只做覆盖装配。
+// 构建期/运行时中继端点配置（开源去中心化口径：零默认官方中继域名）。
+// 若未通过环境变量或 NIBI-WORK 界面显式配置自建中继/局域网/Tailscale 地址，本模块返回空字符串，
+// 客户端保持完全本地运行，不向任何默认服务器发起后台请求。
 import Constants from "expo-constants";
 
-import { buildRedirectUri } from "./redirectUri";
 import {
   DEFAULT_NIBI_ENDPOINT_ORIGIN,
   DEFAULT_WEB_REMOTE_CONTROL_RELAY_WS_URL,
-  NIBI_GO_OIDC_CLIENT_ID,
-  NIBI_OIDC_SCOPE,
   WEB_REMOTE_CONTROL_RELAY_V2_WS_PATH,
-  resolveNibiAuthOrigin,
 } from "@nibi-go/shared-extract";
 
-/** 业务 API/中继/扫码落地同源的端点 origin。 */
-export const ENDPOINT_ORIGIN =
-  process.env.EXPO_PUBLIC_NIBI_ENDPOINT_ORIGIN?.trim() || DEFAULT_NIBI_ENDPOINT_ORIGIN;
+import { buildRedirectUri } from "./redirectUri";
 
-/** relay ws2 入口（缺省按端点 origin 推导；显式覆盖用 EXPO_PUBLIC_NIBI_RELAY_WS_URL）。 */
-export function relayWsUrlFor(endpointOrigin: string = ENDPOINT_ORIGIN): string {
-  const explicit = process.env.EXPO_PUBLIC_NIBI_RELAY_WS_URL?.trim();
-  if (explicit) return explicit;
-  const origin = endpointOrigin.replace(/\/+$/u, "");
-  if (origin === DEFAULT_NIBI_ENDPOINT_ORIGIN) return DEFAULT_WEB_REMOTE_CONTROL_RELAY_WS_URL;
-  return `${origin.replace(/^http/u, "ws")}${WEB_REMOTE_CONTROL_RELAY_V2_WS_PATH}`;
+/** 可选构建期覆盖的自建中继 origin（缺省为空，零默认官服）。 */
+export const ENDPOINT_ORIGIN = (
+  process.env.EXPO_PUBLIC_NIBI_ENDPOINT_ORIGIN?.trim() || DEFAULT_NIBI_ENDPOINT_ORIGIN
+).replace(/\/+$/u, "");
+
+/** 是否已配置有效的中继端点。 */
+export function hasConfiguredRelayEndpoint(endpointOrigin: string = ENDPOINT_ORIGIN): boolean {
+  return endpointOrigin.trim().length > 0;
 }
 
-/** NIBI 账号中心（Zitadel）origin。 */
-export const AUTH_ORIGIN = resolveNibiAuthOrigin({
-  NIBI_AUTH_ORIGIN: process.env.EXPO_PUBLIC_NIBI_AUTH_ORIGIN,
-});
-
-export const AUTHORIZE_URL = `${AUTH_ORIGIN}/oauth/v2/authorize`;
-
-/** 令牌交换代理（服务端换 Zitadel token 并取 userinfo，浏览器/App 不直连 IdP）。 */
-export const TOKEN_EXCHANGE_URL = `${ENDPOINT_ORIGIN}/api/v1/oauth/nibi/token`;
-
 /**
- * NIBI-GO 自身的 OIDC native app 客户端 id（回调 `nibigo://login`）。
- * Zitadel 对 redirect_uri 做**完全一致**匹配，不能复用桌面 nibi:// 的 client id——
- * 需在 NIBI 账号中心注册"NIBI-GO"native app 并登记 `nibigo://login` 后配置
- * （EXPO_PUBLIC_NIBI_GO_OIDC_CLIENT_ID）。未配置前登录动作会明确报错，不静默退化。
+ * 计算 Relay V2 WebSocket 地址：
+ * - 显式提供 `explicitWsUrl` 或构建期 `EXPO_PUBLIC_NIBI_RELAY_WS_URL` 时优先使用；
+ * - 否则按自建中继 `endpointOrigin` 推导（`http(s)` → `ws(s)` + `/api/v1/remote/ws2`）；
+ * - 未配置时返回空字符串，绝不回退任何官服。
  */
-export const OIDC_CLIENT_ID =
-  process.env.EXPO_PUBLIC_NIBI_GO_OIDC_CLIENT_ID?.trim() || NIBI_GO_OIDC_CLIENT_ID;
+export function relayWsUrlFor(
+  endpointOrigin: string = ENDPOINT_ORIGIN,
+  explicitWsUrl?: string,
+): string {
+  const direct = explicitWsUrl?.trim() || process.env.EXPO_PUBLIC_NIBI_RELAY_WS_URL?.trim();
+  if (direct) return direct;
+  const origin = endpointOrigin.trim().replace(/\/+$/u, "");
+  if (!origin) return DEFAULT_WEB_REMOTE_CONTROL_RELAY_WS_URL;
+  if (/^wss?:\/\//iu.test(origin)) {
+    try {
+      const parsed = new URL(origin);
+      const cleanPath = parsed.pathname.replace(/\/+$/u, "");
+      if (cleanPath && cleanPath !== "/") return origin;
+      return `${parsed.protocol}//${parsed.host}${WEB_REMOTE_CONTROL_RELAY_V2_WS_PATH}`;
+    } catch {
+      return origin;
+    }
+  }
+  return `${origin.replace(/^http/iu, "ws")}${WEB_REMOTE_CONTROL_RELAY_V2_WS_PATH}`;
+}
 
-export const OAUTH_SCOPE = NIBI_OIDC_SCOPE;
-
-/** OAuth 回调：固定 `<scheme>://login`，必须与账号中心登记值完全一致。 */
+/** 应用自定义 scheme 深链回调（`<scheme>://login`）。 */
 export const REDIRECT_URI = buildRedirectUri(Constants.expoConfig?.scheme);

@@ -10,9 +10,8 @@ import { useResponsiveBodyStyle } from "../layout/responsive";
 import { useSession } from "../relay/useSession";
 import { radius, space, text, useNibiTheme, type NibiTheme } from "../theme";
 
-// 扫码屏（D7：QR 只含 sid/mid/name/app_version 路由提示，无秘密）。
-// 扫到 → session.startFromQr（解析+落凭据+建连）→ 回 work 屏看连接状态。
-// 2.0：只换主题 token 与按钮；相机/扫码回调/取消逻辑不变（此屏无标题栏，取消钮即出口）。
+// 扫码屏（BYO-Relay / 局域网 / Tailscale：读取自建中继地址 + sid/mid/name 与一次性 CSPRNG 配对码，拒绝明文长期 JWT）。
+// 扫到 → session.startFromQr（安全解析 + 落自建中继配置 + 建连）→ 回 work 屏看连接状态。
 export default function ScanScreen() {
   const th = useNibiTheme();
   const { pick } = useI18n();

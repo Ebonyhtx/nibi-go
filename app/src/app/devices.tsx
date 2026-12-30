@@ -14,11 +14,10 @@ import { PressableScale } from "../motion/PressableScale";
 import { useSession } from "../relay/useSession";
 import { radius, size, space, text, useNibiTheme, type NibiTheme } from "../theme";
 
-type LoadError = "auth" | "network" | "login-incomplete" | { message: string } | null;
+type LoadError = "not-configured" | "auth" | "network" | null;
 
-// 设备列表屏（relay-v2-pairing.md §06 简化版：在线优先 + 手动刷新，不轮询、不做最近设备自动连接——
-// 自动接续随 A2 里程碑一并做）。在线设备点击即连接。
-// 2.0：ScreenHeader（登录态右侧刷新钮）+ 主题 token 统一；加载/登录/连接逻辑不变。
+// 自建中继设备列表屏（§06 简化版）：仅在用户显式配置了自建中继后拉取在线设备；
+// 零默认官服原则：未配置中继时不发起任何网络请求，直接引导回 NIBI-WORK 配置或扫码。
 export default function DevicesScreen() {
   const th = useNibiTheme();
   const { pick } = useI18n();
@@ -35,56 +34,49 @@ export default function DevicesScreen() {
     gap: space(4),
   });
   const { session, snapshot } = useSession();
+  const hasRelay = Boolean(
+    snapshot.relayConfig?.endpointOrigin || snapshot.credential?.endpointOrigin,
+  );
   const [devices, setDevices] = useState<WebRemoteControlRelayV2Device[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [loggingIn, setLoggingIn] = useState(false);
   const [loadError, setLoadError] = useState<LoadError>(null);
 
   const load = useCallback(async () => {
+    if (!hasRelay) {
+      setDevices(null);
+      setLoadError("not-configured");
+      return;
+    }
     setLoading(true);
     setLoadError(null);
     try {
       setDevices(await session.fetchDevices(new AbortController().signal));
     } catch (error) {
       const raw = error instanceof Error ? error.message : "";
-      setLoadError(raw.includes("auth-required") ? "auth" : "network");
+      if (raw.includes("relay-not-configured")) setLoadError("not-configured");
+      else if (raw.includes("auth-required")) setLoadError("auth");
+      else setLoadError("network");
     } finally {
       setLoading(false);
     }
-  }, [session]);
+  }, [session, hasRelay]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  async function login() {
-    if (loggingIn) return;
-    setLoggingIn(true);
-    setLoadError(null);
-    try {
-      await session.login();
-      const current = session.getSnapshot();
-      if (!current.loggedIn) {
-        setLoadError(current.error?.message ? { message: current.error.message } : "login-incomplete");
-        return;
-      }
-      await load();
-    } finally {
-      setLoggingIn(false);
-    }
-  }
+    if (hasRelay) void load();
+  }, [hasRelay, load]);
 
   const loadErrorText =
     loadError === "auth"
-      ? pick("需要重新登录 NIBI 账号", "Please sign in to your NIBI account again")
+      ? pick(
+          "该自建中继需要有效的 Bearer Token，请返回 NIBI-WORK 配置后再刷新。",
+          "This self-hosted relay requires a valid Bearer Token. Configure it in NIBI-WORK and retry.",
+        )
       : loadError === "network"
         ? pick(
-            "无法加载设备，请检查网络后刷新。",
-            "Unable to load devices. Check your network and refresh.",
+            "无法加载设备，请检查自建中继地址及网络后刷新。",
+            "Unable to load devices. Check your relay URL and network, then refresh.",
           )
-        : loadError === "login-incomplete"
-          ? pick("登录没有完成，请重试", "Sign-in did not complete. Please retry.")
-          : loadError?.message ?? null;
+        : null;
 
   const online = devices?.filter((d) => d.online) ?? [];
   const offline = devices?.filter((d) => !d.online) ?? [];
@@ -95,7 +87,7 @@ export default function DevicesScreen() {
         title={pick("选择电脑", "Select Computer")}
         onBack={() => router.back()}
         right={
-          snapshot.loggedIn ? (
+          hasRelay ? (
             <PressableScale
               onPress={() => void load()}
               disabled={loading}
@@ -120,30 +112,24 @@ export default function DevicesScreen() {
         }
       />
 
-      {!snapshot.loggedIn ? (
+      {!hasRelay ? (
         <View style={[styles.center, centerBodyStyle]}>
           <Text style={styles.intro}>
             {pick(
-              "登录 NIBI 账号后即可查看并连接你的电脑。",
-              "Sign in to your NIBI account to view and connect to your computers.",
+              "尚未配置自建中继（BYO-Relay / 局域网 / Tailscale）。",
+              "No self-hosted relay (BYO-Relay / LAN / Tailscale) configured yet.",
             )}
           </Text>
           <Text style={styles.hint}>
             {pick(
-              "手机远控的网页登录与这里的账号登录是两套；在这里登录一次，GO 的配对、设备列表和插件授权都会用它。",
-              "Web remote sign-in and app account sign-in are separate. Sign in here once for GO pairing, device list, and plugin licenses.",
+              "前往 NIBI-WORK 扫描桌面端二维码，或手动填写你的自建中继地址与可选 Bearer Token。",
+              "Open NIBI-WORK to scan your desktop QR code or configure a self-hosted relay URL and optional Bearer Token.",
             )}
           </Text>
-          {loadErrorText ? <Text style={styles.error}>{loadErrorText}</Text> : null}
           <PillButton
-            label={
-              loggingIn
-                ? pick("正在登录…", "Signing in…")
-                : pick("登录 NIBI 账号", "Sign in to NIBI")
-            }
+            label={pick("配置自建中继", "Configure Relay")}
             buttonSize="lg"
-            onPress={() => void login()}
-            disabled={loggingIn}
+            onPress={() => router.replace("/work")}
           />
         </View>
       ) : (
@@ -156,8 +142,8 @@ export default function DevicesScreen() {
           {devices?.length === 0 && (
             <Text style={styles.empty}>
               {pick(
-                "暂无设备。在电脑端登录同一账号并开启 Web 远程控制，然后刷新列表。",
-                "No devices found. Sign in to the same account on your computer, enable Web Remote Control, then refresh.",
+                "暂无在线设备。在电脑端连接到同一自建中继后刷新列表。",
+                "No devices found. Connect desktop NIBI to the same self-hosted relay, then refresh.",
               )}
             </Text>
           )}

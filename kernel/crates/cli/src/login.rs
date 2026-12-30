@@ -118,10 +118,7 @@ async fn logout(context: &AccountContext, json: bool) -> Result<(), String> {
         let _ = write!(std::io::stdout(), "{}", format_json(&value));
         return Ok(());
     }
-    let _ = writeln!(
-        std::io::stdout(),
-        "Signed out of NIBI. Credentials: {path}"
-    );
+    let _ = writeln!(std::io::stdout(), "Signed out of NIBI. Credentials: {path}");
     Ok(())
 }
 
@@ -140,6 +137,12 @@ pub(crate) async fn device_login(
     device: impl FnOnce(&device_flow::DeviceAuthorization),
     cancel: &CancellationToken,
 ) -> Result<SignedIn, String> {
+    if context.auth_origin.trim().is_empty() {
+        return Err(
+            "NIBI_AUTH_ORIGIN is not configured; open-source builds use your own provider API key, custom base URL, or local model directly."
+                .to_owned(),
+        );
+    }
     let transport = HostTransport {
         egress: context.egress.clone(),
     };
@@ -147,7 +150,10 @@ pub(crate) async fn device_login(
     let client = Client::with_defaults(&transport, &context.auth_origin, move || now());
     let authorization = client.start().await.map_err(text)?;
     device(&authorization);
-    let token = client.poll_until_ready(&authorization, cancel).await.map_err(text)?;
+    let token = client
+        .poll_until_ready(&authorization, cancel)
+        .await
+        .map_err(text)?;
     let user = client.user_info(&token.access_token).await.map_err(text)?;
     session::save_session(&context.store, &token, &user)
         .await
@@ -272,6 +278,13 @@ struct License {
 /// Node `syncNibiLicense`：会员状态同步失败只记一条警告，不让登录失败。
 async fn sync_license(context: &AccountContext, access_token: &str) -> License {
     let mut warnings = Vec::new();
+    if context.api_base_url.trim().is_empty() {
+        return License {
+            membership: None,
+            license_expires_at: None,
+            warnings,
+        };
+    }
     let device_id = match context.store.ensure_device_id().await {
         Ok(id) => id,
         Err(error) => {
@@ -426,7 +439,12 @@ fn form_encode(fields: &[(&str, String)]) -> String {
 /// 服务地址（`NIBI_AUTH_ORIGIN` 覆盖账号中心；API 根沿用 CLI 的 `NIBI_ENDPOINT_ORIGIN` 规则）。
 pub(crate) fn origins(env: &impl Fn(&str) -> Option<String>) -> Result<(String, String), String> {
     let auth = device_flow::auth_origin_from_env(env);
-    let api = format!("{}/api/v1", crate::origins::nibi_origin(env)?);
+    let nibi = crate::origins::nibi_origin(env)?;
+    let api = if nibi.is_empty() {
+        String::new()
+    } else {
+        format!("{nibi}/api/v1")
+    };
     Ok((auth, api))
 }
 

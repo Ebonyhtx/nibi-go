@@ -1,8 +1,5 @@
-// OAuth 回调深链（nibigo://login?code=...&state=...）不是 App 内路由：它由 expo-web-browser
-// 的 openAuthSessionAsync（relay/auth.ts）独立消费，回调到达后授权会话直接 resolve。
-// 不拦截时 expo-router 会把 nibigo://login 当 /login 路由渲染 Unmatched Route 404 屏并压在栈顶
-// （2026-11-13 模拟器预跑实证；登录本身不受影响，但真登录成功后用户面对 404 页）。
-// 返回 null = 路由保持当前路径不动；其余 URL 原样放行（nibigo://scan 等注册路由照常工作）。
+// 自定义 scheme 深链过滤：拦截未注册的 nibigo://login 回调路径避免压出 Unmatched Route 404 屏；
+// 其余注册路由（如 nibigo://scan、nibigo://work）原样放行。
 export function redirectSystemPath(event: { path: string; initial: boolean }): string | null {
   try {
     // 兼容三种形态：nibigo://login?…（标准）、nibigo:///login?…（无 host 变体）、

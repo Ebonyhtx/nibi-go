@@ -25,17 +25,17 @@ const KEYSTORE =
 const PASSFILE = path.join(os.homedir(), ".nibi", "keystore", "passphrase.txt");
 const APK = path.join(ROOT, "app", "android", "app", "build", "outputs", "apk", "release", "app-release.apk");
 
-// 国内 CDN 发布（可选但推荐）：环境变量全部从本机/运维注入，公开仓不写主机、桶或凭据。
-// 上传路径：本机 → SSH 目标临时目录 → ossutil cp → OSS；客户端只从 CDN/GitHub 下载，不经过中转机。
-const CDN_BASE = (process.env.NIBI_RELEASE_CDN_BASE?.trim() || "https://dl.nibistudio.cn").replace(/\/+$/u, "");
+// 可选自建静态镜像发布：环境变量全部从本机/运维注入，公开仓不写默认域名、主机、桶或凭据。
+// 默认仅发布到 GitHub Releases；如需同步自定义签名更新清单，显式提供以下全部环境变量。
+const CDN_BASE = (process.env.NIBI_RELEASE_CDN_BASE?.trim() || "").replace(/\/+$/u, "");
 const CDN_PREFIX = (process.env.NIBI_RELEASE_CDN_PREFIX?.trim() || "nibi-go-app").replace(/^\/+|\/+$/gu, "");
 const CDN_SSH = process.env.NIBI_RELEASE_CDN_SSH?.trim() || "";
 const CDN_REMOTE_DIR = (process.env.NIBI_RELEASE_CDN_REMOTE_DIR?.trim() || "/tmp/nibi-go-release").replace(/\/+$/u, "");
 const CDN_OSS_PREFIX = (process.env.NIBI_RELEASE_CDN_OSS_PREFIX?.trim() || "").replace(/\/+$/u, "");
 const CDN_OSS_CONF = process.env.NIBI_RELEASE_CDN_OSS_CONF?.trim() || "";
 const CDN_SUDO = process.env.NIBI_RELEASE_CDN_SUDO === "1";
-const CDN_REQUESTED = Boolean(CDN_SSH || CDN_OSS_PREFIX || CDN_OSS_CONF);
-const CDN_READY = Boolean(CDN_SSH && CDN_OSS_PREFIX && CDN_OSS_CONF);
+const CDN_REQUESTED = Boolean(CDN_BASE || CDN_SSH || CDN_OSS_PREFIX || CDN_OSS_CONF);
+const CDN_READY = Boolean(CDN_BASE && CDN_SSH && CDN_OSS_PREFIX && CDN_OSS_CONF);
 const MANIFEST_KEY_ID = process.env.NIBI_RELEASE_MANIFEST_KEY?.trim() || "nibi-go-market-2026-11";
 // 与 packages/market-index/src/keys.ts 的 nibi-go-market-2026-11 公钥同步（公开值）。
 const MANIFEST_PUBLIC_KEY_HEX = "90c6acbb9a020d1d567807620250a56e5822e70324b894bbc3a03fe3a6a2fd04";
@@ -94,7 +94,7 @@ function sha256Buffer(buffer) {
 function validateCdnConfig() {
   if (CDN_REQUESTED && !CDN_READY) {
     throw new ReleaseError(
-      "CDN 发布环境变量不完整：需要 NIBI_RELEASE_CDN_SSH、NIBI_RELEASE_CDN_OSS_PREFIX、NIBI_RELEASE_CDN_OSS_CONF。",
+      "自定义镜像发布环境变量不完整：需要 NIBI_RELEASE_CDN_BASE、NIBI_RELEASE_CDN_SSH、NIBI_RELEASE_CDN_OSS_PREFIX、NIBI_RELEASE_CDN_OSS_CONF。",
     );
   }
   if (CDN_READY && !CDN_OSS_PREFIX.endsWith(`/${CDN_PREFIX}`)) {

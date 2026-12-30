@@ -1,7 +1,7 @@
 # 插件市场签名索引与防回滚（现行口径）
 
-> 状态：2026-11-23 现行（**混合标准市场 + 两阶段 CI 自动签发**）。契约代码在 `packages/market-index`，
-> 端侧消费在 `app/src/plugins/{marketSource,marketStore,installer,license,licenseSync}.ts`。
+> 状态：现行（**混合标准市场 + 两阶段 CI 自动签发 · 免费开源**）。契约代码在 `packages/market-index`，
+> 端侧消费在 `app/src/plugins/{marketSource,marketStore,installer}.ts`。
 
 ## 0. 一句话
 
@@ -57,7 +57,7 @@
 - `package` 为判别联合：
   - `format: "zip"`：`url` 只接受 **https**；`sha256` 必须 64 位小写 hex；`size` ≤ 64 MiB；
   - `format: "npm"`：精确 `version`（禁范围与 `latest`）、合法 npm 包名与 SRI `integrity`（`sha256/384/512-...`）；可选 `bin`/`args`/`env`/`serverName`；
-- `paid` 供账号付费授权门禁使用（公开 PR 提交禁止声明 `paid`）。
+- 所有官方与社区市场插件均为免费开源，公开 PR 提交禁止声明 `paid`。
 
 ## 3. 验签
 
@@ -153,7 +153,7 @@ pnpm market:yank ../nibi-go-market <插件 id> --reason "撤回原因" [--versio
 
 ## 7. 已验证
 
-- 单测 60 项（`packages/market-index`）+ 12 项（`packages/plugin-license`）通过；
+- 单测 60 项（`packages/market-index`）通过；
   CLI `sign-index.mjs` 签名/篡改冒烟通过。
 - **市场分发定案（2026-11-24）**：GitHub 仓 + jsDelivr/Fastly 公共镜像；服务器市场同步任务已停用，不接自有 CDN。
 - **revision 10（2026-11-24）**：移除 `nibi.market.hello` 及 zip，新增 `bundledPlugins` 6 个随包内置，签名发布。
@@ -161,25 +161,9 @@ pnpm market:yank ../nibi-go-market <插件 id> --reason "撤回原因" [--versio
 - **撤回工具**：`pnpm market:yank` 实跑 revision 5→6，`check-yanks.mjs` 三种异常夹具均按预期报红。
 - 历史联调（0.1.2 的 hello 安装/升级/付费门禁）已由 git 历史保留，不再作为现役说明。
 
-## 8. 付费门禁（C2-4，客户端侧）
+## 8. 开源免费口径
 
-- 凭证：与桌面端同一签发口径的 compact JWS（Ed25519）；claims 含 `iss=nibi-license`、
-  `plugins[]`（`"*"` 全放）、`dev`（设备绑定）、`exp`。
-- 判定：`@nibi-go/plugin-license` 离线验签 → exp → 设备 → 覆盖范围；任一不满足即拒绝
-  （`not_activated`/`denied`/`expired`/`device_mismatch`/`not_covered`）。
-- 凭证存储：`expo-secure-store`（Keystore 加密）；设备 id 首启随机生成后固定。
-- 三道门：市场安装（按钮禁用 + installer 复核）、插件启用（`setPluginEnabled` 抛错）、
-  工具面（`loadPlugins` 把未授权付费插件按停用处理，MCP 服务器不下发；内核配置同样写 disabled）。
-- `paid` 判定取「市场快照 paid ∪ 安装记录 paid」（`nibi-market-installed.json`），
-  防复制缓存绕过。
-- 凭证同步（复用桌面同一条服务端链路）：`POST /api/v1/licenses/check`
-  - 已登录：`Authorization: Bearer <NIBI access token>`（GO 的 OIDC 登录态，续期走 relay 的令牌刷新）；
-  - 无登录态但有本机凭证：`X-Nibi-License` 日常检查；
-  - 200 + `authorized` + `license.token` → 落 SecureStore 并清 refusal；
-  - 401（Bearer）→ 提示登录，不写拒绝；403 / `authorized:false` → 写 `lastRefusal`（判定层立即 deny）；
-  - 网络失败不动缓存。
-  - 市场页「同步」按钮触发；未登录时明确提示去「连桌面」页登录。
-- 授权同步与宽限：支持 `checkIntervalHours`（默认 72h）与 `offlineGraceDays`（默认 7 天）宽限策略及账号 `sub` 绑定（换号先清空旧缓存）。
+NIBI-GO 已彻底移除付费插件授权锁与会员充值模块；所有经 `nibi-go-market` Ed25519 验签及 SHA-256 / SRI 校验的插件均可直接安装与启用，无需任何中心化账号或设备授权同步。
 
 ## 9. 生态角色与边界口径
 
