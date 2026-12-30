@@ -16,6 +16,12 @@ import type { PairCredential, PairCredentialStore } from "./types";
 // 请求作用域 AbortController，把调用方取消与 15s 期限接到同一信号；finally 清理。
 const RELAY_HTTP_TIMEOUT_MS = 15_000;
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 async function relayFetchEnvelope(
@@ -90,7 +96,7 @@ export async function requestTerminalToken(
 ): Promise<{ token: string; expiresIn: number }> {
   const trimmedPairCode = pairCode?.trim();
   const envelope = await relayFetchEnvelope(
-    `${origin.replace(/\/+$/u, "")}${WEB_REMOTE_CONTROL_RELAY_V2_HTTP.token.path}`,
+    `${stripTrailingSlashes(origin)}${WEB_REMOTE_CONTROL_RELAY_V2_HTTP.token.path}`,
     bearerToken,
     "POST",
     { role: "terminal", ...(trimmedPairCode ? { pair_code: trimmedPairCode } : {}) },
@@ -109,7 +115,7 @@ export async function listDevices(
   fetchImpl: FetchLike = globalThis.fetch,
 ): Promise<WebRemoteControlRelayV2Device[]> {
   const envelope = await relayFetchEnvelope(
-    `${origin.replace(/\/+$/u, "")}${WEB_REMOTE_CONTROL_RELAY_V2_HTTP.list.path}`,
+    `${stripTrailingSlashes(origin)}${WEB_REMOTE_CONTROL_RELAY_V2_HTTP.list.path}`,
     bearerToken,
     "GET",
     undefined,

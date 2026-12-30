@@ -79,11 +79,17 @@ function isPrivateOrOverlay(kind: RelayHostKind): boolean {
   return kind === "loopback" || kind === "lan" || kind === "tailscale";
 }
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
 /** WORK 载体的加载地址；显式环境变量优先，未配置端点时返回空字符串（零默认官服）。 */
 export function resolveWorkUrl(endpointOrigin: string): string {
   const explicit = process.env.EXPO_PUBLIC_NIBI_WORK_URL?.trim();
   if (explicit) return explicit;
-  const trimmed = endpointOrigin.trim().replace(/\/+$/u, "");
+  const trimmed = stripTrailingSlashes(endpointOrigin.trim());
   if (!trimmed) return "";
   try {
     const parsed = new URL(trimmed);
@@ -178,7 +184,7 @@ export function normalizeManualRelayInput(rawUrl: string): ManualRelayParseResul
   const wsProtocol = isSecure ? "wss:" : "ws:";
   const httpOrigin = `${httpProtocol}//${parsed.host}`;
 
-  const cleanPath = parsed.pathname.replace(/\/+$/u, "");
+  const cleanPath = stripTrailingSlashes(parsed.pathname);
   const isExplicitWsInput = parsed.protocol === "ws:" || parsed.protocol === "wss:";
   const wsPath =
     isExplicitWsInput && cleanPath && cleanPath !== "/"

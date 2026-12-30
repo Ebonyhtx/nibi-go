@@ -11,10 +11,16 @@ import {
 
 import { buildRedirectUri } from "./redirectUri";
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
 /** 可选构建期覆盖的自建中继 origin（缺省为空，零默认官服）。 */
-export const ENDPOINT_ORIGIN = (
-  process.env.EXPO_PUBLIC_NIBI_ENDPOINT_ORIGIN?.trim() || DEFAULT_NIBI_ENDPOINT_ORIGIN
-).replace(/\/+$/u, "");
+export const ENDPOINT_ORIGIN = stripTrailingSlashes(
+  process.env.EXPO_PUBLIC_NIBI_ENDPOINT_ORIGIN?.trim() || DEFAULT_NIBI_ENDPOINT_ORIGIN,
+);
 
 /** 是否已配置有效的中继端点。 */
 export function hasConfiguredRelayEndpoint(endpointOrigin: string = ENDPOINT_ORIGIN): boolean {
@@ -33,12 +39,12 @@ export function relayWsUrlFor(
 ): string {
   const direct = explicitWsUrl?.trim() || process.env.EXPO_PUBLIC_NIBI_RELAY_WS_URL?.trim();
   if (direct) return direct;
-  const origin = endpointOrigin.trim().replace(/\/+$/u, "");
+  const origin = stripTrailingSlashes(endpointOrigin.trim());
   if (!origin) return DEFAULT_WEB_REMOTE_CONTROL_RELAY_WS_URL;
   if (/^wss?:\/\//iu.test(origin)) {
     try {
       const parsed = new URL(origin);
-      const cleanPath = parsed.pathname.replace(/\/+$/u, "");
+      const cleanPath = stripTrailingSlashes(parsed.pathname);
       if (cleanPath && cleanPath !== "/") return origin;
       return `${parsed.protocol}//${parsed.host}${WEB_REMOTE_CONTROL_RELAY_V2_WS_PATH}`;
     } catch {
