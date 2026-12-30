@@ -1,10 +1,10 @@
 // 应用内更新 · RN 胶水层（网络 / 文件 / 原生安装）。
 //
-// 发布源：
-// - 国内主源：dl.nibistudio.cn 上的签名清单 update.json + APK；
-// - 全球兜底：GitHub Releases（源码仓 Ebonyhtx/nibi-go，公开仓 → 匿名 API 可读）。
-// RELEASE_REPO / UPDATE_MANIFEST_URL 可用 EXPO_PUBLIC_* 覆盖（构建时烘入；换仓 = 重新出包）。
-// 检查失败/无发布一律按"无更新"处理，不打扰用户；但 UI 会区分"检查失败"与"已是最新"。
+// 发布源（开源去中心化口径）：
+// - 默认源：GitHub Releases（https://api.github.com/repos/Ebonyhtx/nibi-go/releases/latest）；
+// - 可选自定义源：构建期通过 EXPO_PUBLIC_NIBI_UPDATE_MANIFEST 指定自建 Ed25519 签名清单 update.json URL，
+//   若配置则优先检查该自定义清单，失败后自动回退到 GitHub Releases。
+// 检查失败返回 error（区分"检查失败"与"已是最新"），APK 下载必须通过 SHA-256 校验（fail-closed）。
 import Constants from "expo-constants";
 import * as FileSystem from "expo-file-system/legacy";
 import { verifyDetachedSignature } from "@nibi-go/market-index";
@@ -23,10 +23,9 @@ import {
 export const RELEASE_REPO =
   process.env.EXPO_PUBLIC_NIBI_RELEASE_REPO?.trim() || "Ebonyhtx/nibi-go";
 
-/** dl 上的签名清单；可用 EXPO_PUBLIC_NIBI_UPDATE_MANIFEST 覆盖成完整 URL。 */
+/** 可选自定义签名更新清单地址（缺省为空，默认直接检查 GitHub Releases）。 */
 export const UPDATE_MANIFEST_URL =
-  process.env.EXPO_PUBLIC_NIBI_UPDATE_MANIFEST?.trim() ||
-  "https://dl.nibistudio.cn/nibi-go-app/update.json";
+  process.env.EXPO_PUBLIC_NIBI_UPDATE_MANIFEST?.trim() || "";
 
 const MANIFEST_TIMEOUT_MS = 5_000;
 const GITHUB_TIMEOUT_MS = 8_000;
@@ -34,15 +33,16 @@ const MAX_MANIFEST_BYTES = 64 * 1024;
 
 function allowedDownloadHosts(): Set<string> {
   const hosts = new Set([
-    "dl.nibistudio.cn",
     "github.com",
     "objects.githubusercontent.com",
     "release-assets.githubusercontent.com",
   ]);
-  try {
-    hosts.add(new URL(UPDATE_MANIFEST_URL).hostname);
-  } catch {
-    // 自定义清单地址不合法时只保留固定白名单。
+  if (UPDATE_MANIFEST_URL) {
+    try {
+      hosts.add(new URL(UPDATE_MANIFEST_URL).hostname);
+    } catch {
+      // 自定义清单地址不合法时只保留 GitHub 白名单。
+    }
   }
   return hosts;
 }
@@ -71,8 +71,8 @@ export function currentAppVersionCode(): number {
 }
 
 export type UpdateCheckResult =
-  | { status: "update"; info: UpdateInfo; source: "cdn" | "github" }
-  | { status: "none"; source: "cdn" | "github" }
+  | { status: "update"; info: UpdateInfo; source: "custom" | "github" }
+  | { status: "none"; source: "custom" | "github" }
   | { status: "error"; reason: string; details?: string };
 
 /** 清单只有 1–2 KB；加时间戳避免边缘缓存把「有新版本」压成旧结果。 */
@@ -97,15 +97,13 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** 国内主源：签名清单 update.json + .sig。 */
-async function checkCdn(
+/** 可选自定义源：Ed25519 签名清单 update.json + .sig。 */
+async function checkCustomManifest(
+  manifestUrl: string,
   currentVersion: string,
   currentVersionCode: number,
 ): Promise<UpdateCheckResult> {
-  const response = await fetchWithTimeout(
-    withCacheBust(UPDATE_MANIFEST_URL),
-    MANIFEST_TIMEOUT_MS,
-  );
+  const response = await fetchWithTimeout(withCacheBust(manifestUrl), MANIFEST_TIMEOUT_MS);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const buffer = await response.arrayBuffer();
   if (buffer.byteLength > MAX_MANIFEST_BYTES) {
@@ -114,13 +112,15 @@ async function checkCdn(
   const bytes = new Uint8Array(buffer);
 
   const sigResponse = await fetchWithTimeout(
-    withCacheBust(`${UPDATE_MANIFEST_URL}.sig`),
+    withCacheBust(`${manifestUrl}.sig`),
     MANIFEST_TIMEOUT_MS,
   );
   if (!sigResponse.ok) throw new Error(`签名 HTTP ${sigResponse.status}`);
   const signature = (await sigResponse.text()).trim();
   if (!verifyDetachedSignature(bytes, signature)) {
-    throw new Error(pickText("更新清单签名校验失败", "Update manifest signature verification failed"));
+    throw new Error(
+      pickText("更新清单签名校验失败", "Update manifest signature verification failed"),
+    );
   }
 
   let raw: unknown;
@@ -133,11 +133,11 @@ async function checkCdn(
   if (!parsed.ok) throw new Error(parsed.reason);
   const info = resolveManifestUpdate(parsed.manifest, currentVersion, currentVersionCode);
   return info
-    ? { status: "update", info, source: "cdn" }
-    : { status: "none", source: "cdn" };
+    ? { status: "update", info, source: "custom" }
+    : { status: "none", source: "custom" };
 }
 
-/** 全球兜底：GitHub Releases。 */
+/** 默认更新源：GitHub Releases（https://api.github.com/repos/Ebonyhtx/nibi-go/releases/latest）。 */
 async function checkGitHub(
   repo: string,
   currentVersion: string,
@@ -155,8 +155,8 @@ async function checkGitHub(
 }
 
 /**
- * 检查更新：dl 签名清单优先，失败才回退 GitHub。
- * 两者都失败返回 error（不再伪装成"已是最新"）。
+ * 检查更新：默认直连 GitHub Releases；若显式配置了 EXPO_PUBLIC_NIBI_UPDATE_MANIFEST，
+ * 则先校验自定义签名清单，失败时自动回退 GitHub Releases。
  */
 export async function checkForUpdate(
   repo = RELEASE_REPO,
@@ -164,10 +164,12 @@ export async function checkForUpdate(
   currentVersionCode = currentAppVersionCode(),
 ): Promise<UpdateCheckResult> {
   const failures: string[] = [];
-  try {
-    return await checkCdn(current, currentVersionCode);
-  } catch (error) {
-    failures.push(`cdn: ${errorText(error)}`);
+  if (UPDATE_MANIFEST_URL) {
+    try {
+      return await checkCustomManifest(UPDATE_MANIFEST_URL, current, currentVersionCode);
+    } catch (error) {
+      failures.push(`custom: ${errorText(error)}`);
+    }
   }
   try {
     return await checkGitHub(repo, current);
@@ -176,7 +178,10 @@ export async function checkForUpdate(
   }
   return {
     status: "error",
-    reason: pickText("检查更新失败：网络或更新源不可达", "Update check failed: network or source unavailable"),
+    reason: pickText(
+      "检查更新失败：网络或更新源不可达",
+      "Update check failed: network or source unavailable",
+    ),
     details: failures.join("; "),
   };
 }
@@ -217,7 +222,10 @@ export async function downloadUpdate(
   const urls = (info.urls.length > 0 ? info.urls : [info.apkUrl]).filter(isAllowedDownloadUrl);
   if (urls.length === 0) {
     throw new Error(
-      pickText("更新包地址不在允许的下载域名内", "Update package URL is not on an allowed download host"),
+      pickText(
+        "更新包地址不在允许的下载域名内",
+        "Update package URL is not on an allowed download host",
+      ),
     );
   }
 
@@ -271,7 +279,10 @@ async function downloadUpdateFallback(
       if (!digestMatches(info.sha256, actual)) {
         await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(() => {});
         throw new Error(
-          pickText("更新包校验失败，已丢弃", "Update package checksum verification failed and was discarded"),
+          pickText(
+            "更新包校验失败，已丢弃",
+            "Update package checksum verification failed and was discarded",
+          ),
         );
       }
       options.onProgress?.({ loaded: info.size ?? 0, total: info.size ?? null });

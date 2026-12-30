@@ -520,7 +520,10 @@ async fn check_provider(paths: &nibi_kernel_paths::StoragePaths) -> Check {
     }
     // `provider_config.json` 把规则放在 `config` 下（`config.providerConfigRules`、
     // `config.defaultModelSelection`）；也容忍顶层写法（旧文件/手工文件）。
-    let settings = value.get("config").filter(|value| value.is_object()).unwrap_or(&value);
+    let settings = value
+        .get("config")
+        .filter(|value| value.is_object())
+        .unwrap_or(&value);
     let rules = settings
         .get("providerConfigRules")
         .and_then(|object| object.get("providerRules"))
@@ -714,6 +717,7 @@ async fn check_network(probes: &dyn Probes, env: &nibi_kernel_base::secret::EnvS
     for (name, url) in [("api", api), ("auth", Ok(auth)), ("dl", Ok(download))] {
         match url {
             Err(error) => failures.push(format!("{name}: {error}")),
+            Ok(url) if url.is_empty() => continue,
             Ok(url) => match probes.http_status(&url).await {
                 Ok(status) => statuses.push(format!("{name} {status}")),
                 Err(error) => failures.push(format!("{name}: {error}")),
@@ -721,8 +725,7 @@ async fn check_network(probes: &dyn Probes, env: &nibi_kernel_base::secret::EnvS
         }
     }
     if failures.is_empty() {
-        Check::ok("network", "api, auth and download endpoints are reachable")
-            .detail(statuses.join(" · "))
+        Check::ok("network", "configured endpoints are reachable").detail(statuses.join(" · "))
     } else {
         Check::warn("network", "a network endpoint is not reachable")
             .detail(failures.join(" · "))

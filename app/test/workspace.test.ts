@@ -17,7 +17,7 @@ import {
   shouldPruneWorkspaceDir,
 } from "../src/kernel/workspace";
 
-const ROOT = "/data/user/0/top.nibistudio.nibigo/files";
+const ROOT = "/data/user/0/dev.nibi.go/files";
 
 function source(path: string): string {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

@@ -18,7 +18,6 @@
     "@nibi-go/market-index": "workspace:*",
     "@nibi-go/phone-tools": "workspace:*",
     "@nibi-go/plugin-contract": "workspace:*",
-    "@nibi-go/plugin-license": "workspace:*",
     "@nibi-go/relay-client": "workspace:*",
     "@nibi-go/shared-extract": "workspace:*",
     "@ronradtke/react-native-markdown-display": "^9.0.3",

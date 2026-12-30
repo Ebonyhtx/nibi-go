@@ -94,7 +94,7 @@ JVM 侧还需要 crate 的 Kotlin 组件（JNI 桥，`org.rustls.platformverifie
 
 真机验证（2026-11-15，PHK110 / Android 16）：
 
-- `ps -A` 同时出现 `top.nibistudio.nibigo` 与 `top.nibistudio.nibigo:kernel`；
+- `ps -A` 同时出现 `dev.nibi.go` 与 `dev.nibi.go:kernel`；
 - 会话历史、流式、折叠、改动卡在 service 模式下全部正常；
 - `run-as ... kill -9 <kernel pid>` → logcat `NibiKernelClient: 内核进程 binder death` →
   新 `:kernel` pid 出现 → UI 恢复「就绪」→ 发 `RECONNECT` 得到完整回合（5.6s / 16 tokens）；
@@ -176,7 +176,7 @@ assets/nibi-runtime.{zip,json}  # 由构建脚本生成，不进版本库
 - **App 启动路径已验（2026-11-16）**：`:kernel` 服务启动时 `NibiRuntime` 安装/建链/写受管
   gitconfig；App 内 mock 模型 → Bash 工具 → 审批 → 真实输出
   `SHELL=…/runtime/bin/bash`、`BASH_VERSION=5.2.37(1)-release`、
-  `pwd=/data/data/top.nibistudio.nibigo/files`。该轮修掉两个集成问题：`KernelService`
+  `pwd=/data/data/dev.nibi.go/files`。该轮修掉两个集成问题：`KernelService`
   漏接 `NibiRuntime`；bash 交叉编译链接了自带的 getcwd 替代实现
   （`bash_cv_getcwd_malloc=yes` 后改用 libc getcwd）。
 - npm `.bin` 重写安装器已随 Phase 3 的 Node 运行时落地（见下文 `nibi-run`）。

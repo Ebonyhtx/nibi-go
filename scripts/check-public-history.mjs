@@ -51,8 +51,9 @@ for (const raw of log.split("\n")) {
   if (!raw.startsWith("+") || raw.startsWith("+++")) continue;
   lineNumber += 1;
   const text = raw.slice(1);
-  if (isAllowed(text)) continue;
+  const allowed = isAllowed(text);
   for (const rule of RULES) {
+    if (allowed && !rule.alwaysEnforce) continue;
     if (rule.re.test(text)) {
       violations.push({
         commit,

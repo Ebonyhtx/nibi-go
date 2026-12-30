@@ -31,7 +31,9 @@ and any project space where you represent the project.
 
 ## Enforcement
 
-Report concerns to `contact@nibistudio.cn` with the subject `[CONDUCT]`.
+Report concerns privately via GitHub Security Advisories
+(https://github.com/Ebonyhtx/nibi-go/security/advisories/new) or open an issue
+at https://github.com/Ebonyhtx/nibi-go.
 Maintainers will review reports confidentially and may remove content, warn,
 temporarily restrict, or permanently ban participation.
 

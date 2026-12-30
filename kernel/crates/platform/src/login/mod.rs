@@ -12,9 +12,9 @@ mod persist;
 
 use std::time::Duration;
 
-use ring::rand::{SecureRandom, SystemRandom};
 use nibi_kernel_base::secret::RedactedString;
 use nibi_kernel_paths::StoragePath;
+use ring::rand::{SecureRandom, SystemRandom};
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
@@ -26,7 +26,10 @@ pub(crate) use persist::identity_from_secret;
 
 /// `/effort` 的缺省保存（tui-manage.md §2.2）：与登录写同一个字段，`auto`（没有档位）时不带 `options`。
 pub(crate) async fn save_default_model(
-    (file, legacy): (&nibi_kernel_paths::StoragePath, &nibi_kernel_paths::StoragePath),
+    (file, legacy): (
+        &nibi_kernel_paths::StoragePath,
+        &nibi_kernel_paths::StoragePath,
+    ),
     selection: &nibi_kernel_api::model::ModelSelection,
 ) -> Result<String, String> {
     persist::save_default_selection(
@@ -253,8 +256,14 @@ impl Platform {
         }
     }
 
-    /// CLI OAuth 登录的第一步：向 NIBI 服务要授权地址。
+    /// CLI OAuth 登录的第一步：向自建 NIBI 服务要授权地址（开源版未配置 `NIBI_BASE_URL` 时不发请求）。
     pub async fn begin_login(&self, family: Family) -> Result<PendingLogin<'_>, LoginError> {
+        if self.services.origins.zcode_api.trim().is_empty() {
+            return Err(LoginError::OAuth(
+                "NIBI_BASE_URL is not configured; use your own API key, custom base URL, or local model"
+                    .to_owned(),
+            ));
+        }
         let provider = self.coding_plan(family).await?;
         let client = OAuthClient {
             egress: self.services.egress.clone(),

@@ -11,7 +11,6 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   View,
   type AlertButton,
 } from "react-native";
@@ -44,7 +43,7 @@ import {
   updateDevicePreferences,
   useDevicePreferences,
 } from "../../settings/devicePreferences";
-import { radius, space, text, useNibiTheme } from "../../theme";
+import { space, useNibiTheme } from "../../theme";
 
 export default function SettingsHomeScreen() {
   const th = useNibiTheme();
@@ -60,8 +59,6 @@ export default function SettingsHomeScreen() {
   const appearanceMode = useAppearanceMode();
   const device = useDevicePreferences();
   const updateState = useUpdateStatus();
-  const [accountBusy, setAccountBusy] = useState(false);
-  const [accountMessage, setAccountMessage] = useState<string | null>(null);
   const [updateBusy, setUpdateBusy] = useState(false);
   const [updateMessage, setUpdateMessage] = useState<string | null>(null);
 
@@ -89,45 +86,20 @@ export default function SettingsHomeScreen() {
     }, []),
   );
 
-  async function login(force = false) {
-    if (accountBusy) return;
-    setAccountBusy(true);
-    setAccountMessage(null);
-    try {
-      await session.login(force);
-      const current = session.getSnapshot();
-      if (!current.loggedIn) {
-        setAccountMessage(
-          current.error?.message ?? pick("登录没有完成，请重试", "Sign-in did not complete. Please retry."),
-        );
-      } else {
-        setAccountMessage(
-          pick(
-            "已登录；进入插件市场会自动同步本机授权。",
-            "Signed in. Device licenses sync automatically in Plugin Market.",
-          ),
-        );
-      }
-    } finally {
-      setAccountBusy(false);
-    }
-  }
-
-  function logout() {
+  function clearRelay() {
     Alert.alert(
-      pick("退出 NIBI 账号？", "Sign out of NIBI account?"),
-      pick("配对凭据与本机已同步的设备授权会保留。", "Paired devices and local synced licenses will be kept."),
+      pick("清除自建中继配置？", "Clear self-hosted relay config?"),
+      pick(
+        "将断开当前远控连接并清除已保存的中继地址与可选 Bearer Token，本机会话与模型配置不受影响。",
+        "This disconnects remote control and clears the saved relay URL and optional Bearer Token. Local sessions and model configs stay intact.",
+      ),
       [
         { text: pick("取消", "Cancel"), style: "cancel" },
         {
-          text: pick("退出登录", "Sign out"),
+          text: pick("清除配置", "Clear"),
           style: "destructive",
           onPress: () => {
-            setAccountBusy(true);
-            void session
-              .logout()
-              .then(() => setAccountMessage(pick("已退出登录", "Signed out")))
-              .finally(() => setAccountBusy(false));
+            void session.clearRelayConfig();
           },
         },
       ],
@@ -157,7 +129,8 @@ export default function SettingsHomeScreen() {
       const sizeLabel = info.size
         ? pick(`，${Math.round(info.size / 1024 / 1024)} MB`, `, ${Math.round(info.size / 1024 / 1024)} MB`)
         : "";
-      const sourceLabel = result.source === "cdn" ? pick("国内源", "NIBI CDN") : "GitHub";
+      const sourceLabel =
+        result.source === "custom" ? pick("自定义源", "Custom source") : "GitHub Releases";
       const currentCode = currentAppVersionCode();
       const forced =
         currentCode > 0 &&
@@ -240,48 +213,32 @@ export default function SettingsHomeScreen() {
 
       <ScrollView contentContainerStyle={bodyStyle}>
         <AppearIn delay={staggerDelay(0, 32, 240)}>
-          <SectionCard label={pick("账号", "Account")}>
+          <SectionCard label={pick("远程连接（NIBI-WORK）", "Remote Control (NIBI-WORK)")}>
             <Row
-              icon="shield"
+              icon="monitor"
               tone="steel"
-              title={
-                snapshot.loggedIn
-                  ? pick(
-                      `已登录${snapshot.displayName ? `：${snapshot.displayName}` : ""}`,
-                      `Signed in${snapshot.displayName ? `: ${snapshot.displayName}` : ""}`,
-                    )
-                  : pick("登录 NIBI 账号", "Sign in to NIBI")
-              }
+              title={pick("自建中继 / 局域网 / Tailscale", "BYO-Relay / LAN / Tailscale")}
               detail={
-                snapshot.loggedIn
-                  ? pick("切换账号", "Switch account")
-                  : pick("远控设备配对与云端同步", "Remote pairing & cloud sync")
+                snapshot.relayConfig?.endpointOrigin ??
+                snapshot.credential?.endpointOrigin ??
+                pick("未配置（纯本地独立运行）", "Not configured (local-only)")
               }
-              onPress={() => void login(snapshot.loggedIn)}
+              onPress={() => router.push("/work")}
             />
-            {snapshot.loggedIn ? (
+            {snapshot.relayConfig || snapshot.credential || snapshot.loggedIn ? (
               <>
                 <Divider />
                 <Row
                   icon="x"
                   danger
-                  title={pick("退出登录", "Sign out")}
-                  detail={pick("凭据与授权保留", "Credentials & licenses kept")}
-                  onPress={logout}
+                  title={pick("清除中继配置", "Clear relay config")}
+                  detail={pick("不影响本机会话与模型配置", "Keeps local chats & model settings")}
+                  onPress={clearRelay}
                 />
               </>
             ) : null}
           </SectionCard>
         </AppearIn>
-
-        {accountMessage ? (
-          <AppearIn delay={staggerDelay(1, 32, 240)}>
-            <View style={[styles.accountMessage, { backgroundColor: th.card, borderColor: th.hairline }]}>
-              {accountBusy ? <ActivityIndicator color={th.brand} /> : null}
-              <Text style={[styles.accountMessageText, { color: th.inkSub }]}>{accountMessage}</Text>
-            </View>
-          </AppearIn>
-        ) : null}
 
         <AppearIn delay={staggerDelay(2, 32, 240)}>
           <SectionCard label={pick("通知与悬浮小鸟", "Notifications & Floating Pet")}>
@@ -536,7 +493,7 @@ export default function SettingsHomeScreen() {
                       `有新版本 ${updateState.pending.version}`,
                       `Update available: ${updateState.pending.version}`,
                     )
-                  : pick("国内源优先，GitHub 兜底", "CN source first, GitHub fallback"))
+                  : pick("GitHub Releases（支持自定义更新源）", "GitHub Releases (custom source supported)"))
               }
               onPress={() => void checkUpdate()}
               right={
@@ -564,15 +521,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space(3.5),
     paddingBottom: space(2.5),
   },
-  accountMessage: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space(2),
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.card,
-    padding: space(3),
-  },
-  accountMessageText: { flex: 1, ...text("small") },
   segWrap: { padding: space(2) },
   // 有未安装更新时在「检查更新」行右侧显示的红点。
   updateDot: { width: 8, height: 8, borderRadius: 4 },

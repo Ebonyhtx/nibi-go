@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 把市场仓的 index.json / .sig / packages 镜像到免费内容 CDN（dl.nibistudio.cn）。
+// 把市场仓的 index.json / .sig / packages 镜像到自建静态内容 CDN。
 //
 // 仓库里不写任何主机/桶/密钥：全部从环境变量读，避免公开仓泄露运维细节。
 //

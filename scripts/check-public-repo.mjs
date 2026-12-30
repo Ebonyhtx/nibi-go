@@ -106,9 +106,9 @@ export const ALLOWED_SNIPPETS = [
 
 export const RULES = [
   {
-    // 公网裸 IPv4 URL 基本是内部主机或部署细节泄露；回环/私网/测试网段除外。
+    // 公网裸 IPv4 URL 基本是内部主机或部署细节泄露；回环/私网/CGNAT(Tailscale 100.64.0.0/10)/测试网段除外。
     name: "raw public IPv4 URL",
-    re: /https?:\/\/(?!127\.|0\.0\.0\.0|localhost|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|203\.0\.113\.|198\.51\.100\.|192\.0\.2\.)\d{1,3}(?:\.\d{1,3}){3}/i,
+    re: /https?:\/\/(?!127\.|0\.0\.0\.0|localhost|10\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|203\.0\.113\.|198\.51\.100\.|192\.0\.2\.)\d{1,3}(?:\.\d{1,3}){3}/i,
   },
   {
     // 本机绝对路径（Windows Users、NIBI 工作区、macOS/Linux 用户主目录）。
@@ -180,6 +180,11 @@ export const RULES = [
   {
     name: "keystore password assignment",
     re: /(?:storePassword|keyPassword)\s*[:=]\s*["'][^"']{4,}["']/,
+  },
+  {
+    name: "retired centralized domain",
+    re: /\bnibistudio\.(?:cn|top)\b/i,
+    alwaysEnforce: true,
   },
 ];
 
@@ -376,17 +381,17 @@ function checkImageMetadata(trackedFiles, violations) {
           });
         } else if (type === "tEXt" || type === "iTXt") {
           const text = buf.subarray(dataStart, dataEnd).toString("utf8").replace(/\0/g, " ");
-          if (!isAllowed(text)) {
-            for (const rule of RULES) {
-              if (rule.re.test(text)) {
-                violations.push({
-                  file,
-                  line: 0,
-                  rule: `PNG ${type} metadata matched ${rule.name}`,
-                  text: text.trim().slice(0, 160),
-                });
-                break;
-              }
+          const allowed = isAllowed(text);
+          for (const rule of RULES) {
+            if (allowed && !rule.alwaysEnforce) continue;
+            if (rule.re.test(text)) {
+              violations.push({
+                file,
+                line: 0,
+                rule: `PNG ${type} metadata matched ${rule.name}`,
+                text: text.trim().slice(0, 160),
+              });
+              break;
             }
           }
         }
@@ -404,8 +409,10 @@ function checkImageMetadata(trackedFiles, violations) {
             p += 1 + subLen;
           }
           const comment = Buffer.concat(parts).toString("utf8");
-          if (comment && !isAllowed(comment)) {
+          if (comment) {
+            const allowed = isAllowed(comment);
             for (const rule of RULES) {
+              if (allowed && !rule.alwaysEnforce) continue;
               if (rule.re.test(comment)) {
                 violations.push({
                   file,
@@ -440,8 +447,9 @@ function main() {
     const lines = content.split(/\r?\n/);
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index];
-      if (isAllowed(line)) continue;
+      const allowed = isAllowed(line);
       for (const rule of RULES) {
+        if (allowed && !rule.alwaysEnforce) continue;
         if (rule.re.test(line)) {
           violations.push({
             file,

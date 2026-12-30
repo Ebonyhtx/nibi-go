@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use nibi_kernel_base::TaskScope;
 use nibi_kernel_api::message::ToolResultContent;
 use nibi_kernel_api::permission::PermissionMode;
 use nibi_kernel_api::testing::MemoryEnvironment;
 use nibi_kernel_api::tool::ToolOutput;
+use nibi_kernel_base::TaskScope;
 use serde_json::json;
 use tokio::sync::mpsc;
 
@@ -181,8 +181,8 @@ async fn connects_lists_and_calls_tools() {
         .into_iter()
         .find(|(_, message)| message["method"] == "tools/call")
         .unwrap();
-    // `_meta`：本工程的 tool_use ID + node_repl 需要的 request-context（平铺键与
-    // `com.nibistudio.nibi/request-context` 嵌套副本各一份）。缺 session_id 时 Browser Use 会拒绝调用。
+    // `_meta`：本工程的 tool_use ID + request-context（平铺键与中性主写键
+    // `dev.nibi.ext/request-context` 嵌套副本各一份；旧别名仅作纯离线只读兼容解析）。
     let request_context = json!({
         "session_id": "sess_1",
         "turn_id": "run_1",
@@ -195,10 +195,27 @@ async fn connects_lists_and_calls_tools() {
     for (key, value) in request_context.as_object().unwrap() {
         expected_meta.insert(key.clone(), value.clone());
     }
-    expected_meta.insert("com.nibistudio.nibi/request-context".to_owned(), request_context);
+    expected_meta.insert(
+        crate::mcp::REQUEST_CONTEXT_META_KEY.to_owned(),
+        request_context.clone(),
+    );
     assert_eq!(
         call.1["params"]["_meta"],
-        serde_json::Value::Object(expected_meta)
+        serde_json::Value::Object(expected_meta.clone())
+    );
+    // 离线读取兼容：主写键优先，缺失时回退历史只读兼容别名。
+    assert_eq!(
+        crate::mcp::read_request_context_meta(&expected_meta),
+        Some(&request_context)
+    );
+    let mut legacy_meta = serde_json::Map::new();
+    legacy_meta.insert(
+        crate::mcp::LEGACY_REQUEST_CONTEXT_META_KEY.to_owned(),
+        request_context.clone(),
+    );
+    assert_eq!(
+        crate::mcp::read_request_context_meta(&legacy_meta),
+        Some(&request_context)
     );
     // 服务器报告的错误：原文、标记为错误。
     let failed = manager

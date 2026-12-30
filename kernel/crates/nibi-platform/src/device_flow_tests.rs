@@ -98,13 +98,19 @@ fn builds_node_compatible_requests() {
         userinfo_url(origin),
         "https://auth.example.test/oidc/v1/userinfo"
     );
-    let form = device_authorization_form(TUI_CLIENT_ID, OIDC_SCOPE);
-    assert_eq!(form[0], ("client_id", TUI_CLIENT_ID.to_owned()));
-    assert!(form[1].1.contains(OIDC_PROJECT_ID));
-    let token = token_form(TUI_CLIENT_ID, "dev-code");
+    let form = device_authorization_form("custom-client", OIDC_SCOPE);
+    assert_eq!(form[0], ("client_id", "custom-client".to_owned()));
+    assert_eq!(
+        form[1],
+        ("scope", "openid profile email offline_access".to_owned())
+    );
+    assert!(TUI_CLIENT_ID.is_empty());
+    assert!(OIDC_PROJECT_ID.is_empty());
+    assert!(!OIDC_SCOPE.contains("zitadel"));
+    let token = token_form("custom-client", "dev-code");
     assert_eq!(token[1].1, "dev-code");
     assert_eq!(token[2].1, DEVICE_GRANT_TYPE);
-    let refresh = refresh_form(TUI_CLIENT_ID, "rt");
+    let refresh = refresh_form("custom-client", "rt");
     assert_eq!(refresh[1], ("grant_type", REFRESH_GRANT_TYPE.to_owned()));
     assert_eq!(refresh[2], ("refresh_token", "rt".to_owned()));
 }
@@ -184,7 +190,10 @@ fn parses_poll_errors_like_node() {
     );
     // 未知错误按 Node 抛出（有描述用描述，没有就 `登录失败（<error>）`）。
     assert_eq!(
-        parse_poll_failure(400, &json!({"error": "invalid_grant", "error_description": "nope"})),
+        parse_poll_failure(
+            400,
+            &json!({"error": "invalid_grant", "error_description": "nope"})
+        ),
         PollResult::Failed {
             message: "nope".to_owned()
         }
@@ -237,11 +246,20 @@ async fn the_client_uses_the_documented_endpoints_and_forms() {
             }
         }
     );
-    assert_eq!(client.refresh("rt").await.unwrap().refresh_token.as_deref(), Some("rt2"));
-    assert_eq!(client.user_info("at").await.unwrap().email.as_deref(), Some("u@example.test"));
+    assert_eq!(
+        client.refresh("rt").await.unwrap().refresh_token.as_deref(),
+        Some("rt2")
+    );
+    assert_eq!(
+        client.user_info("at").await.unwrap().email.as_deref(),
+        Some("u@example.test")
+    );
 
     let posts = fake.posts();
-    assert_eq!(posts[0].0, "https://auth.example.test/oauth/v2/device_authorization");
+    assert_eq!(
+        posts[0].0,
+        "https://auth.example.test/oauth/v2/device_authorization"
+    );
     assert_eq!(posts[1].0, "https://auth.example.test/oauth/v2/token");
     assert_eq!(posts[1].1[1], ("device_code".to_owned(), "dc".to_owned()));
     assert_eq!(posts[2].1[1].1, REFRESH_GRANT_TYPE);
@@ -341,4 +359,22 @@ async fn polling_honours_cancellation_and_terminal_errors() {
             .await,
         Err(DeviceFlowError::Denied)
     ));
+}
+
+#[tokio::test]
+async fn default_auth_origin_is_empty_and_refuses_network_requests() {
+    assert_eq!(auth_origin_from_env(|_| None), "");
+    assert_eq!(
+        auth_origin_from_env(
+            |k| (k == "NIBI_AUTH_ORIGIN").then(|| "https://auth.example.test/".to_owned())
+        ),
+        "https://auth.example.test"
+    );
+    let fake = Fake::default();
+    let client = Client::with_defaults(&fake, "", || 0);
+    assert!(matches!(
+        client.start().await,
+        Err(DeviceFlowError::Http(_))
+    ));
+    assert!(fake.posts().is_empty());
 }

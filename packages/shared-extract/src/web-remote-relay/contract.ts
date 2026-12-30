@@ -108,7 +108,7 @@ const httpRequests = {
   register: z.strictObject({ device_mid: identifier }),
   list: z.strictObject({}),
   delete: z.strictObject({ device_sid: identifier }),
-  token: z.strictObject({ role }),
+  token: z.strictObject({ role, pair_code: identifier.optional() }),
 };
 // 服务端新增响应字段应向后兼容；z.object 校验已声明字段并剥离未知字段，嵌套对象同理。
 const device = z.object({

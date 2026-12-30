@@ -47,9 +47,6 @@ function statusOf(plugin: LoadedPlugin): { label: string; tone: "ok" | "warn" | 
   if (plugin.parsed.status === "incompatible") {
     return { label: pickText("不兼容", "Incompatible"), tone: "warn" };
   }
-  if (plugin.licenseBlocked) {
-    return { label: pickText("待授权", "License needed"), tone: "warn" };
-  }
   if (!plugin.parsed.slotsAvailable) {
     return { label: pickText("已降级", "Degraded"), tone: "warn" };
   }

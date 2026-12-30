@@ -21,7 +21,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const PACKAGE = "top.nibistudio.nibigo";
+const PACKAGE = "dev.nibi.go";
 const ROLLOUT_DIR = "files/.nibi/cli/rollout";
 const CACHE_FLOOR = 0.8;
 

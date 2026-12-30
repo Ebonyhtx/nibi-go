@@ -5,8 +5,7 @@
 // - 公开：实时搜索 npm 公共源（按地区走 npmmirror / npmjs）+ nibi-go-market 签名目录与开源推荐；
 // - 个人：直接输入 npm 包名安装纯 JS MCP、从直链安装标准 ZIP（.nibi-plugin/.claude-plugin/.codex-plugin/skills）或本地导入。
 //
-// 界面静态零「付费 / 会员」字样：所有未安装插件统一展示「安装」；
-// 仅在点击「安装」且该插件需要账号授权时，才按需校验登录态与授权，未获权时弹出应用内嵌 handoff WebView。
+// 所有官方与社区插件均免费开源，按内置 Ed25519 公钥验签索引，并对 ZIP / npm 包做 SHA-256 / SRI 完整性校验。
 
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
@@ -32,7 +31,6 @@ import { comparePluginVersions, type MarketPluginEntry } from "@nibi-go/market-i
 
 import { Icon } from "../components/Icon";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { MembershipSheet } from "../components/MembershipSheet";
 import { PillButton } from "../components/ui/PillButton";
 import { Row } from "../components/ui/Row";
 import { ScreenHeader } from "../components/ui/ScreenHeader";
@@ -52,8 +50,6 @@ import {
   readInstalledManifest,
   uninstallMarketPlugin,
 } from "../plugins/installer";
-import { ensureLicenseLoaded, pluginLicenseDecision } from "../plugins/license";
-import { syncLicense } from "../plugins/licenseSync";
 import {
   currentMarketRegion,
   loadMarketRegion,
@@ -81,7 +77,6 @@ import {
 } from "../plugins/npmRegistry";
 import { BUNDLED_PLUGINS } from "../plugins/samples";
 import { usePlugins } from "../plugins/usePlugins";
-import { useSession } from "../relay/useSession";
 import { radius, size, space, text, useNibiTheme } from "../theme";
 
 type MarketTab = "nibi" | "public" | "personal";
@@ -527,8 +522,7 @@ function formatFetchedAt(iso: string): string {
 }
 
 /**
- * 市场插件卡片：不显示任何静态「付费 / 会员」标签。
- * 未安装统一显示「未安装」与「安装」按钮；点击「安装」时按需触发登录或内嵌授权。
+ * 市场插件卡片：展示签名索引元数据、安装/更新/卸载操作。
  */
 function MarketRow({
   entry,
@@ -663,7 +657,6 @@ export default function MarketScreen() {
     [pick],
   );
   const plugins = usePlugins();
-  const { session, snapshot: sessionSnapshot } = useSession();
 
   const [tab, setTab] = useState<MarketTab>("nibi");
   const [region, setRegion] = useState<MarketRegion>(currentMarketRegion());
@@ -676,10 +669,6 @@ export default function MarketScreen() {
   const [versions, setVersions] = useState<Record<string, string | null>>({});
   const [corruptSnapshot, setCorruptSnapshot] = useState(false);
   const [progress, setProgress] = useState<{ loaded: number; total: number | null } | null>(null);
-
-  // 按需登录 / 内嵌 WebView 授权弹窗状态（仅在点击需授权插件的「安装」时触发）
-  const [loginPromptEntry, setLoginPromptEntry] = useState<MarketPluginEntry | null>(null);
-  const [membershipEntry, setMembershipEntry] = useState<MarketPluginEntry | null>(null);
 
   // 「个人」子页添加 ZIP 源 Sheet 状态
   const [addPersonalOpen, setAddPersonalOpen] = useState(false);
@@ -737,7 +726,6 @@ export default function MarketScreen() {
   }, []);
 
   const loadLocal = useCallback(async () => {
-    await ensureLicenseLoaded();
     const savedRegion = await loadMarketRegion();
     setRegion(savedRegion);
     const savedPersonal = await loadPersonalSources();
@@ -893,64 +881,11 @@ export default function MarketScreen() {
   }
 
   /**
-   * 点击「安装」时的统一入口：
-   * - 普通插件直接下载安装；
-   * - 需要账号授权的插件（entry.paid === true）在点击「安装」时才检查登录态与本机授权：
-   *   1) 未登录 → 弹窗引导登录 NIBI 账号；
-   *   2) 已登录但未获权 → 先在线同步一次授权，仍未获权则打开应用内嵌 handoff WebView。
+   * 点击「安装」时的统一入口：所有插件均免费开源，经 Ed25519 索引验签与 SHA-256/SRI 校验后直接安装。
    */
   async function handleInstallPress(entry: MarketPluginEntry) {
     if (busyId) return;
-    if (!entry.paid) {
-      await performMarketInstall(entry);
-      return;
-    }
-
-    if (!sessionSnapshot.loggedIn) {
-      setLoginPromptEntry(entry);
-      return;
-    }
-
-    await ensureLicenseLoaded();
-    let decision = pluginLicenseDecision(entry.id);
-    if (!decision.allowed) {
-      setMessage(pick("正在核验账号授权状态…", "Verifying account license…"));
-      await syncLicense().catch(() => null);
-      decision = pluginLicenseDecision(entry.id);
-    }
-    if (decision.allowed) {
-      await performMarketInstall(entry);
-      return;
-    }
-
-    setMessage(null);
-    setMembershipEntry(entry);
-  }
-
-  async function handleConfirmLoginAndInstall() {
-    const targetEntry = loginPromptEntry;
-    setLoginPromptEntry(null);
-    if (!targetEntry) return;
-    try {
-      await session.login();
-      const current = session.getSnapshot();
-      if (!current.loggedIn) {
-        setMessage(current.error?.message ?? pick("登录未完成，请重试", "Sign-in incomplete; please retry"));
-        return;
-      }
-      await syncLicense().catch(() => null);
-      const decision = pluginLicenseDecision(targetEntry.id);
-      if (decision.allowed) {
-        await performMarketInstall(targetEntry);
-      } else {
-        setMembershipEntry(targetEntry);
-      }
-    } catch (error) {
-      setMessage(
-        pick("登录失败：", "Sign-in failed: ") +
-          (error instanceof Error ? error.message : String(error)),
-      );
-    }
+    await performMarketInstall(entry);
   }
 
   function cancelInstall() {
@@ -3034,41 +2969,6 @@ export default function MarketScreen() {
           </View>
         </View>
       </Sheet>
-
-      {/* 按需登录确认框：仅在点击需账号授权插件的「安装」且未登录时弹出 */}
-      <ConfirmDialog
-        visible={loginPromptEntry !== null}
-        title={pick("需要登录 NIBI 账号", "Sign in to NIBI required")}
-        message={
-          loginPromptEntry
-            ? pick(
-                `安装「${loginPromptEntry.name}」需要先登录你的 NIBI 账号以核验可用权限。`,
-                `Sign in to your NIBI account to verify access before installing "${loginPromptEntry.name}".`,
-              )
-            : ""
-        }
-        confirmLabel={pick("立即登录", "Sign in")}
-        cancelLabel={pick("取消", "Cancel")}
-        onConfirm={() => void handleConfirmLoginAndInstall()}
-        onCancel={() => setLoginPromptEntry(null)}
-      />
-
-      {/* 按需内嵌账号授权 WebView：仅在点击「安装」且当前账号尚未获权时弹出 */}
-      <MembershipSheet
-        visible={membershipEntry !== null}
-        pluginName={membershipEntry?.name}
-        onClose={() => setMembershipEntry(null)}
-        onLoginRequested={async () => {
-          await session.login();
-        }}
-        onAuthorized={() => {
-          const target = membershipEntry;
-          setMembershipEntry(null);
-          if (target) {
-            void performMarketInstall(target);
-          }
-        }}
-      />
     </View>
   );
 }

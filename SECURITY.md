@@ -10,9 +10,8 @@ may already be resolved.
 
 Please report security issues **privately**:
 
-- Use GitHub's private vulnerability reporting on this repository
-  (Security → Report a vulnerability), or
-- Email `contact@nibistudio.cn` with the subject `[SECURITY] NIBI-GO`.
+- Use GitHub's private vulnerability reporting on this repository:
+  https://github.com/Ebonyhtx/nibi-go/security/advisories/new
 
 Do **not** open a public issue, discussion, or pull request that describes an
 unfixed vulnerability.
@@ -60,8 +59,7 @@ Out of scope:
 ## Public repository and CI
 
 This repository never stores release signing material, keystore passwords, or
-real provider keys. OIDC client IDs are public OAuth identifiers by design.
-Public workflows run on GitHub-hosted runners, use `pull_request` (not
+real provider keys. Public workflows run on GitHub-hosted runners, use `pull_request` (not
 `pull_request_target`), declare read-only permissions by default, pin third-party
 actions to a full commit SHA, and do not receive repository secrets from forks.
 If you find a workflow that violates these rules, treat it as a security report.
@@ -103,5 +101,5 @@ We will not pursue legal action for good-faith security research that:
 - gives us reasonable time to fix the issue before public disclosure
 - does not access data that is not yours
 
-If you are unsure whether an action is allowed, ask first at
-`contact@nibistudio.cn`.
+If you are unsure whether an action is allowed, ask first via a private
+security advisory at https://github.com/Ebonyhtx/nibi-go/security/advisories/new.

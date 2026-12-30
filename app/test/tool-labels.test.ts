@@ -24,7 +24,7 @@ describe("toolLabels 用户口径中文化", () => {
     expect(friendlyToolName("mcp__phone__open_app", '{"package":"com.tencent.mm"}')).toBe(
       "打开手机应用",
     );
-    expect(friendlyToolName("mcp__phone__open_app", '{"url":"https://nibistudio.cn"}')).toBe(
+    expect(friendlyToolName("mcp__phone__open_app", '{"url":"https://github.com/Ebonyhtx/nibi-go"}')).toBe(
       "在手机打开网页",
     );
     expect(friendlyToolName("mcp__phone__screen_tree")).toBe("读取手机屏幕");

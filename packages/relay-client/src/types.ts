@@ -31,6 +31,8 @@ export interface PairCredential {
   deviceName?: string;
   appVersion?: string;
   endpointOrigin: string;
+  /** 可选显式自建中继 WebSocket URL（覆盖按 endpointOrigin 推导的默认路径）。 */
+  relayWsUrl?: string;
   userId?: string;
   savedAt: number;
 }
@@ -88,7 +90,7 @@ export interface SocketLike {
 export type SocketFactory = (url: string) => SocketLike;
 
 export interface RelayTransportOptions {
-  /** relay ws2 入口，如 wss://api.nibistudio.cn/api/v1/remote/ws2（无 query）。 */
+  /** 自建中继 ws2 入口，如 wss://relay.example.com/api/v1/remote/ws2 或局域网 ws://192.168.1.10:8787/api/v1/remote/ws2（无 query）。 */
   relayWsUrl: string;
   /** 目标桌面 device_sid（扫码或持久凭据，D7/D8）。 */
   deviceSid: string;

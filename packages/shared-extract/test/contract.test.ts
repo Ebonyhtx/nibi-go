@@ -100,14 +100,14 @@ describe("Relay V2 wire 契约（抽取件）", () => {
     expect(err && "code" in err && err.code === 1006).toBe(true);
   });
 
-  it("NIBI 账号中心 origin 覆盖（联调用）", () => {
-    expect(resolveNibiAuthOrigin()).toBe("https://auth.nibistudio.cn");
+  it("自建认证服务 origin 覆盖（默认置空，不回退官服）", () => {
+    expect(resolveNibiAuthOrigin()).toBe("");
     expect(resolveNibiAuthOrigin({ NIBI_AUTH_ORIGIN: "https://auth.local.example/" })).toBe(
       "https://auth.local.example",
     );
     expect(resolveNibiAuthOrigin({ NIBI_AUTH_ORIGIN: "https://auth.local.example///" })).toBe(
       "https://auth.local.example",
     );
-    expect(resolveNibiAuthOrigin({ NIBI_AUTH_ORIGIN: "  " })).toBe("https://auth.nibistudio.cn");
+    expect(resolveNibiAuthOrigin({ NIBI_AUTH_ORIGIN: "  " })).toBe("");
   });
 });
